@@ -83,6 +83,14 @@ function CustodyTransferService.new(options: any)
 	return self
 end
 
+function CustodyTransferService:usesProvenanceLedger(provenanceLedger: any): boolean
+	return self._ledger == provenanceLedger
+end
+
+function CustodyTransferService:hasCustodyRecoveryService(): boolean
+	return self._recoveryService ~= nil
+end
+
 function CustodyTransferService:transferVehicleBundle(request: any, vehicleRecord: any, partRecords: any)
 	local requestValidation = validateRequest(request)
 	if not requestValidation.ok then return requestValidation end
@@ -129,6 +137,14 @@ function CustodyTransferService:hydrateTransaction(record: any, outcome: any?)
 	local protected = Result.ok(DeepFreeze.copy(hydrated.value))
 	if hydrated.replayed then protected.replayed = true end
 	if hydrated.hydrated then protected.hydrated = true end
+	return protected
+end
+
+function CustodyTransferService:validateTransactionHydration(record: any, outcome: any?)
+	local validated = self._boundary:validateHydration(record, outcome)
+	if not validated.ok then return validated end
+	local protected = Result.ok(DeepFreeze.copy(validated.value))
+	if validated.value.replayed then protected.replayed = true end
 	return protected
 end
 

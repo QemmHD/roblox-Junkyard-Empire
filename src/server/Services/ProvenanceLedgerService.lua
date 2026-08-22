@@ -262,7 +262,7 @@ function ProvenanceLedgerService:registerRecord(record: any, events: any)
 	}, plan.value.existing)
 end
 
-function ProvenanceLedgerService:registerRecovery(recovery: any)
+function ProvenanceLedgerService:_prepareRecoveryRegistration(recovery: any)
 	local validation = RecoveryResultValidator.validate(recovery)
 	if not validation.ok then return validation end
 	local records = { recovery.vehicleRecord }
@@ -282,12 +282,27 @@ function ProvenanceLedgerService:registerRecovery(recovery: any)
 		if not plan.value.existing then registeredEntityCount += 1 end
 		eventCount += #events
 	end
-	for _, plan in plans do self:_commitRegistration(plan) end
-	return success({
-		registeredEntityCount = registeredEntityCount,
-		entityCount = #records,
-		eventCount = eventCount,
-	}, registeredEntityCount == 0)
+	return Result.ok({
+		plans = plans,
+		summary = {
+			registeredEntityCount = registeredEntityCount,
+			entityCount = #records,
+			eventCount = eventCount,
+		},
+	})
+end
+
+function ProvenanceLedgerService:validateRecoveryRegistration(recovery: any)
+	local prepared = self:_prepareRecoveryRegistration(recovery)
+	if not prepared.ok then return prepared end
+	return success(prepared.value.summary, prepared.value.summary.registeredEntityCount == 0)
+end
+
+function ProvenanceLedgerService:registerRecovery(recovery: any)
+	local prepared = self:_prepareRecoveryRegistration(recovery)
+	if not prepared.ok then return prepared end
+	for _, plan in prepared.value.plans do self:_commitRegistration(plan) end
+	return success(prepared.value.summary, prepared.value.summary.registeredEntityCount == 0)
 end
 
 local function validateAppendInput(input: any)

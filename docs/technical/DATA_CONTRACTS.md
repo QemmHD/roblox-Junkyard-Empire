@@ -1,6 +1,6 @@
 # Canonical Data Contracts
 
-Status: **Owner-approved Phase 0 baseline, deliberately evolved through the custody-state hydration foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events, custody write sets, custody journal entries, and custody recovery outcomes begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
+Status: **Owner-approved Phase 0 baseline, deliberately evolved through the custody snapshot repository foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events, custody write sets, custody journal entries, custody recovery outcomes, and custody snapshots begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
 
 ## PlayerProfile
 
@@ -79,6 +79,16 @@ The memory adapter requires the exact expected write set to acknowledge a commit
 ## CustodyRecoveryOutcome
 
 CustodyRecoveryOutcome schema v1 is the closed successful evidence returned after a journal entry has been applied or exactly replayed and acknowledged. It links the operation, Committed status, exact CustodyWriteSet, and explicit ledger/journal replay booleans. The operation and embedded write set must match. It is used only by server-side transaction reconciliation and is never a client projection.
+
+## CustodySnapshot
+
+CustodySnapshot schema v1 is a closed server-startup input containing an operation ID, the complete baseline RecoveryResult, the exact Pending/Committed CustodyJournalEntry, its exact TransactionRecord, and a monotonic capture time. It is intentionally bounded to 64 installed parts and 64 memory snapshots in this development adapter.
+
+The validator independently rebuilds the post-transfer vehicle and every post-transfer installed part from the baseline record plus its ownership event. The rebuilt records must byte-canonically match the journal projections, including permanent float, wear identity, mechanical health, originality, matching identity, slots, histories, timestamps, owner count, and cleared matching operation lock. The transaction actor, vehicle, definitions, related fields, status, and canonical request fingerprint must match the same write set, with no currency projection.
+
+Pending transactions may pair with Pending or Committed journals. Recoverable Failed transactions are limited to persistence unavailability, or `RECOVERY_REQUIRED` with a Committed journal. A Committed transaction requires a Committed journal. Rejected or unrelated Failed transactions cannot be elevated through a snapshot.
+
+The memory repository never replaces a different snapshot under an existing operation ID. It returns deep-frozen copies and exact replays only. This contract does not claim DataStore durability or authorize a client projection.
 
 ## InspectionProgress and InspectionView
 

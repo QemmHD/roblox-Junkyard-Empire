@@ -103,8 +103,10 @@ function CustodyStateHydrationTest.run(): number
 		checks += 1
 	end
 
-	check(BuildConfig.BuildVersion == "0.4.5-custody-state-hydration", "custody hydration build version must be explicit")
-	check(BuildConfig.FeatureFlagVersion == 9 and FeatureFlags.CustodyStateHydrationInfrastructure, "custody hydration infrastructure must be versioned and enabled")
+	check(BuildConfig.BuildVersion == "0.4.5-custody-state-hydration"
+		or BuildConfig.BuildVersion == "0.4.6-custody-snapshot-repository", "custody hydration build must remain on an approved descendant")
+	check((BuildConfig.FeatureFlagVersion == 9 or BuildConfig.FeatureFlagVersion == 10)
+		and FeatureFlags.CustodyStateHydrationInfrastructure, "custody hydration infrastructure must remain versioned and enabled")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "hydration slice must not enable remotes, real persistence, or economy mutation")
 	check(CustodyRecoveryTypes.CURRENT_SCHEMA_VERSION == 1, "custody recovery outcome must be schema-versioned")
 

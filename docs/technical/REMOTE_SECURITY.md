@@ -12,6 +12,8 @@ The `0.4.4-custody-journal-recovery` branch also creates no remote. Journal stag
 
 The `0.4.5-custody-state-hydration` branch also creates no remote. Transaction hydration, journal preview, fingerprint preflight, recovery evidence, and status reconciliation are server-startup/domain operations. A client cannot supply a transaction record/outcome, recovery write set, reconciliation policy, owner transition, or part membership.
 
+The `0.4.6-custody-snapshot-repository` branch also creates no remote. Snapshot save/load, baseline lineage hydration, journal hydration, transaction hydration, and recovery coordination are server-only persistence-boundary operations. A client cannot supply a snapshot, baseline record, event, transaction record, recovered owner, float, part set, or capture timestamp.
+
 ## Intent model
 
 Clients request intent; servers decide outcomes.

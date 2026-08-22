@@ -109,6 +109,36 @@ function MemoryCustodyJournalAdapter:stage(writeSet: any)
 	return protected(entry)
 end
 
+function MemoryCustodyJournalAdapter:validateHydration(entry: any)
+	local validation = CustodyJournalValidator.validate(entry)
+	if not validation.ok then return validation end
+	local existing = self._entries[entry.operationId]
+	if existing ~= nil then
+		if canonical(existing) ~= canonical(entry) then
+			return Result.err(ErrorCodes.CONFLICT, "error.custody_journal.hydration_conflict")
+		end
+		return Result.ok({ replayed = true })
+	end
+	if self._entryCount >= self._maxEntries then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.custody_journal.capacity")
+	end
+	if entry.status == CustodyJournalTypes.Statuses.Pending
+		and self._pendingCount >= self._maxPendingEntries then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.custody_journal.pending_capacity")
+	end
+	return Result.ok({ replayed = false })
+end
+
+function MemoryCustodyJournalAdapter:hydrate(entry: any)
+	local preflight = self:validateHydration(entry)
+	if not preflight.ok then return preflight end
+	if preflight.value.replayed then return protected(self._entries[entry.operationId], true) end
+	self._entries[entry.operationId] = copy(entry)
+	self._entryCount += 1
+	if entry.status == CustodyJournalTypes.Statuses.Pending then self._pendingCount += 1 end
+	return protected(entry)
+end
+
 function MemoryCustodyJournalAdapter:markCommitted(operationId: string, expectedWriteSet: any)
 	if not Id.isOperationId(operationId) then
 		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.custody_journal.operation")

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a schema-v1 authoritative custody snapshot that binds baseline RecoveryResult lineage, the exact journal write set, and its Pending/Failed/Committed transaction record into one bounded restart input.
+- Added an immutable memory snapshot repository, persisted journal hydration, read-only ledger/transaction preflights, exact service binding, and 104 adversarial snapshot/restart checks; the complete Studio gate now passes 1,225/1,225.
 - Added authoritative transaction hydration and evidence-gated custody reconciliation for fresh server-domain state, including read-only journal/fingerprint preflight, exact terminal replay, strict service binding, and a dedicated recoverable completion-failure code.
 - Added 97 hydration/reconciliation checks covering Pending/Failed crash windows, journal acknowledgement and final-record sink outages, mismatched fingerprints, closed transaction shapes, reversible sink writes, protected clocks, immutable transaction progression, and permanent-float preservation; the complete Studio gate now passes 1,121/1,121.
 - Added a bounded schema-v1 memory custody journal with exact write-set staging, authenticated commit acknowledgement, immutable pending indexes, and recovery of unapplied or already-applied atomic vehicle/part bundles.

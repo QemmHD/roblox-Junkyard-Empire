@@ -97,3 +97,5 @@ Operation identity, definitions, actor, request fingerprint, start time, and rel
 `CustodyStateHydrationInfrastructure` enables validation only. `Persistence`, `RemoteEndpoints`, economy mutation, analytics dispatch, monetization, and multiplayer economy remain false.
 
 The tests simulate a fresh process by carrying memory snapshots into new service instances. They do not load from DataStore, enumerate a player's complete record set, migrate live records, coordinate profile sessions across servers, persist transaction outcomes durably, move records between owner partitions, or schedule automatic recovery. Those capabilities remain mandatory before any valuable player-facing custody mutation is enabled.
+
+The descendant `0.4.6-custody-snapshot-repository` slice replaces the tests' loose set of carried values with one closed, bounded, independently validated hydration input and an append-only memory repository. It remains non-durable and does not enable a startup scheduler or DataStore; see `docs/technical/CUSTODY_SNAPSHOT_REPOSITORY.md`.
