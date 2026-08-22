@@ -1,7 +1,9 @@
 # Phase 0 Exit Report
 
-Date: August 22, 2026  
-Build: `0.0.3-phase-0-gate`  
+Date: August 22, 2026
+
+Build: `0.0.3-phase-0-gate`
+
 Status: **BLOCKED — one critical external ownership gate remains**
 
 ## Executive result
