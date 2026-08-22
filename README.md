@@ -4,13 +4,13 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Phase 3 - Player-Facing Crane Recovery Vertical Slice.
+Phase 3 - Player-Facing Crane Recovery Vertical Slice with isolated interface-model polish.
 
-The validated Phase 2 probability engine remains the sole authority for recovery results. The controlled Phase 3 branch adds a runtime-only industrial test yard, physical crane terminal, transparent source selection, committed-result reel, controlled gantry delivery, temporary fictional visual proxies, Store/Quick Sell disposition, one visible storage upgrade, restrained audio/VFX, and keyboard/mouse, touch, and controller UI support. All 623 earlier checks remain preserved and the Studio gate now passes 756/756 checks.
+The validated Phase 2 probability engine remains the sole authority for recovery results. The controlled Phase 3 branch adds a runtime-only industrial test yard, physical crane terminal, transparent source selection, committed-result reel, controlled gantry delivery, temporary fictional visual proxies, Store/Quick Sell disposition, one visible storage upgrade, restrained audio/VFX, and keyboard/mouse, touch, and controller UI support. Build `0.5.1-phase-3-interface-model-polish` adds server-derived presentation models, real 3D `ViewportFrame` wreck previews, clearer information hierarchy, and responsive desktop/phone layouts without changing the recovery result, transaction, remote, or persistence boundaries. The Studio gate now passes 776/776 checks.
 
-This is still a development-memory prototype: no production persistence, commerce, paid randomness, restoration, trading, auctions, final vehicle catalog, live analytics dispatch, or production publish is authorized. Phase 3 is technically clean but remains blocked on the owner's subjective playtest and explicit Merge verdict.
+This is still a development-memory prototype: no production persistence, commerce, paid randomness, restoration, trading, auctions, final vehicle catalog, live analytics dispatch, or production publish is authorized. The interface refinement is stacked on draft PR #5 and is also unmerged. Phase 3 remains blocked on the owner's subjective playtest and explicit Merge verdict.
 
-Validation evidence is in `docs/production/PHASE_3_CRANE_VERTICAL_SLICE_REPORT.md`; the required personal test is `docs/production/PHASE_3_OWNER_PLAYTEST.md`.
+Validation evidence is in `docs/production/PHASE_3_CRANE_VERTICAL_SLICE_REPORT.md` and `docs/production/PHASE_3_INTERFACE_MODEL_POLISH_REPORT.md`. The required personal tests are `docs/production/PHASE_3_OWNER_PLAYTEST.md` and `docs/production/PHASE_3_INTERFACE_MODEL_POLISH_OWNER_REVIEW.md`.
 
 ## Source of truth
 
