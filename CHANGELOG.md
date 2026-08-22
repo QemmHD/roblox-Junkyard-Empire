@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added atomic server custody transfer for a vehicle and its exact installed-part bundle through the existing transaction boundary, with exact replay, owner authorization, configured vehicle states, operation locks, and frozen batch settlement outputs.
+- Added registered immutable-identity fingerprints and 148 custody checks covering incomplete/duplicate/unrelated bundles, float substitution, stale ownership, lock/state conflicts, sink/capacity/ID failures, and all-or-nothing lineage updates; the complete Studio gate now passes 936/936.
 - Added schema-v1 append-only provenance events and a server-only memory ledger with bounded chains, owner continuity, server-owned event identity/timestamps, exact replay protection, immutable history views, and fail-before-commit sink behavior.
 - Upgraded generated RecoveryResult snapshots to schema v2 so every vehicle and part history reference resolves to a deterministic validated genesis event; added 85 provenance checks while preserving all 702 prior checks (787/787 in real local-file Studio).
 - Added custody guardrails that reject partial transfer of installed parts or vehicles still carrying installed-part references; whole-vehicle bundle settlement remains deliberately deferred.

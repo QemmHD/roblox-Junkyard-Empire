@@ -60,6 +60,12 @@ ProvenanceEvent schema v1 is an append-only historical fact for one vehicle or p
 
 A valid chain begins with creation, preserves entity identity, uses unique event IDs, remains time ordered, and carries owner continuity. The memory ledger exposes no rewrite/delete operation. A later persistent adapter must store an event and its projected record atomically; this build does not claim cross-session durability.
 
+## Atomic custody bundle
+
+Vehicle custody and installed-part custody form one write set. The schema-v1 transaction request stores vehicle ID, current/destination owner, and a server-resolved set of every installed part ID in its fingerprint. All corresponding schema-v1 ownership events and schema-v2 record projections validate before any in-memory ledger state changes.
+
+The bundle rejects missing, duplicate, unrelated, stale, locked-by-another-operation, terminal-state, or immutable-identity-substituted records. A matching operation lock is released only in the successful projected result. This remains memory-only infrastructure; it is not a real sale, escrow, or persistence implementation.
+
 ## InspectionProgress and InspectionView
 
 InspectionProgress schema v1 is a player/vehicle/recovery-audit record containing only earned fact IDs, completed semantic action IDs, revision, and timestamps. The revision must equal the completed-action count, every completed action must satisfy its configured prerequisites, and its revealed facts must exactly match completed actions. The current implementation is server-lifetime memory only.
