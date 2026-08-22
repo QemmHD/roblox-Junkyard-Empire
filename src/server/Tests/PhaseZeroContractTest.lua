@@ -18,6 +18,7 @@ local PlayerProfileValidator = require(Shared.Validation.PlayerProfileValidator)
 local RemoteIntentValidator = require(Shared.Validation.RemoteIntentValidator)
 local TransactionValidator = require(Shared.Validation.TransactionValidator)
 local VehicleRecordValidator = require(Shared.Validation.VehicleRecordValidator)
+local ContentRegistry = require(Shared.Definitions.ContentRegistry)
 local ErrorCodes = require(Shared.Util.ErrorCodes)
 local Id = require(Shared.Util.Id)
 local Result = require(Shared.Util.Result)
@@ -47,11 +48,13 @@ end
 
 local function makeVehicleRecord()
 	return {
-		schemaVersion = 1,
+		schemaVersion = 2,
 		uid = VEHICLE_ID,
 		definitionId = "ironclad_mule_01",
-		contentVersion = 1,
+		contentVersion = 3,
 		generationSeed = 12345,
+		vehicleHistorySeed = 54321,
+		vehicleSerial = "IM-1982-ABC123",
 		state = "Stored",
 		ownerUserId = 123,
 		configuration = {
@@ -60,15 +63,19 @@ local function makeVehicleRecord()
 		},
 		acquisition = {
 			sourceDefinitionId = "starter_yard_source",
+			sourceRegionDefinitionId = "starter_region",
 			acquiredAt = 1000,
 			operationId = OPERATION_ID,
 		},
 		condition = { body = 0.45, powertrain = 0.6, interior = 0.5 },
 		mileage = 145000,
 		originality = 0.8,
+		colors = { originalColorDefinitionId = "oxide_red", currentColorDefinitionId = "oxide_red" },
+		matchingNumbersPotential = true,
 		installedPartIds = { engine_slot = PART_ID },
+		removedPartHistory = {},
 		discoveries = { revealedTraitDefinitionIds = { factory_tow_package = true } },
-		restoration = { completedRepairDefinitionIds = {} },
+		restoration = { state = "Untouched", completedRepairDefinitionIds = {}, historyEventIds = {} },
 		customization = { appliedDefinitionIds = {} },
 		valuation = {
 			currencyDefinitionId = "cash",
@@ -79,7 +86,11 @@ local function makeVehicleRecord()
 		provenance = {
 			tagDefinitionIds = { local_business_owner = true },
 			historyEventIds = { HISTORY_ID },
+			originalDiscovererUserId = 123,
+			discoveredAt = 1000,
 		},
+		marketData = { lastSalePrice = nil, highestSalePrice = nil, previousOwnerCount = 0, auctionCount = 0 },
+		lockedByOperationId = nil,
 		createdAt = 1000,
 		updatedAt = 1000,
 	}
@@ -87,20 +98,28 @@ end
 
 local function makePartRecord()
 	return {
-		schemaVersion = 1,
+		schemaVersion = 2,
 		uid = PART_ID,
-		definitionId = "standard_inline_engine_01",
+		definitionId = "ironclad_mule_engine_block_01",
 		contentVersion = 1,
-		categoryDefinitionId = "powertrain",
-		condition = 0.65,
-		wear = 0.35,
+		categoryDefinitionId = "engine",
+		originalFloat = 0.35,
+		wearSeed = 111,
+		wearPatternSeed = 222,
+		mechanicalHealth = 0.65,
 		configurationDefinitionId = "utility_engine_configuration",
+		originalityType = "FactoryOriginal",
+		matchingNumbers = true,
 		originalVehicleId = VEHICLE_ID,
-		compatibleVehicleDefinitionIds = { ironclad_mule_01 = true },
+		originalVehicleSerial = "IM-1982-ABC123",
+		restoration = { state = "Untouched", visualQuality = 0, historyEventIds = {} },
+		discovery = { discoveredAt = 1000, originalDiscovererUserId = 123 },
+		provenance = { tagDefinitionIds = { generated_part = true }, historyEventIds = {} },
+		marketData = { lastSalePrice = nil, highestSalePrice = nil, previousOwnerCount = 0, auctionCount = 0 },
 		value = {
 			currencyDefinitionId = "cash",
-			baseAmount = 900,
 			lastEstimatedAmount = 800,
+			valuedAt = 1000,
 		},
 		location = {
 			state = "Installed",
@@ -108,6 +127,7 @@ local function makePartRecord()
 			vehicleId = VEHICLE_ID,
 			slotDefinitionId = "engine_slot",
 		},
+		lockedByOperationId = nil,
 		createdAt = 1000,
 		updatedAt = 1000,
 	}
@@ -205,9 +225,10 @@ function PhaseZeroContractTest.run(): number
 	local invalidPartId = copy(part)
 	invalidPartId.uid = "standard_inline_engine_01"
 	check(not PartRecordValidator.validate(invalidPartId).ok, "part definition ID cannot replace UUID")
-	local invalidCompatibility = copy(part)
-	invalidCompatibility.compatibleVehicleDefinitionIds = { ["Ironclad Mule"] = true }
-	check(not PartRecordValidator.validate(invalidCompatibility).ok, "invalid compatibility ID must fail")
+	check(PartRecordValidator.validateAgainstDefinition(part, ContentRegistry.parts.ironclad_mule_engine_block_01).ok, "part must satisfy its immutable content definition")
+	local invalidFloat = copy(part)
+	invalidFloat.originalFloat = 0.99
+	check(not PartRecordValidator.validateAgainstDefinition(invalidFloat, ContentRegistry.parts.ironclad_mule_engine_block_01).ok, "part float outside definition bounds must fail")
 	local invalidPartState = copy(part)
 	invalidPartState.location.state = "Installed"
 	invalidPartState.location.vehicleId = nil
@@ -230,7 +251,8 @@ function PhaseZeroContractTest.run(): number
 	}, function() return Result.ok({ accepted = true }) end)
 	check(success.ok, "authorized transaction should succeed")
 	check(#observedResults == 1 and observedResults[1].ok == true, "transaction result hook should receive success")
-	check(boundary:execute(request, nil, function() return Result.ok(true) end).code == ErrorCodes.DUPLICATE_OPERATION, "replayed transaction must be rejected")
+	local replay = boundary:execute(request, nil, function() error("replay handler must not run") end)
+	check(replay.ok and replay.replayed == true, "identical operation replay must return the committed result without executing twice")
 	local unauthorizedBoundary = TransactionBoundary.new()
 	local unauthorized = unauthorizedBoundary:execute(makeTransaction(OPERATION_ID_2), {
 		authorize = function() return false end,

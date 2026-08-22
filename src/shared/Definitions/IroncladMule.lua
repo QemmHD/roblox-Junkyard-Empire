@@ -1,22 +1,21 @@
 --!strict
 
+local definition = require(script.Parent.Vehicles.IroncladMule)
+
+-- Compatibility view for the already-validated acquisition prototype. New
+-- foundation code consumes the typed definition through ContentRegistry.
 local IroncladMule = {
-	DefinitionId = "ironclad_mule_01",
-	TrimDefinitionId = "ironclad_mule_utility_trim",
+	DefinitionId = definition.definitionId,
+	TrimDefinitionId = definition.trimDefinitionIds[1],
 	SourceDefinitionId = "starter_yard_source",
-	ContentVersion = 2,
+	SourceRegionDefinitionId = "starter_region",
+	ContentVersion = definition.contentVersion,
 	SystemOwnerUserId = 1,
 	AcquisitionPrice = 1200,
 	StartingCash = 2500,
 	VehicleCapacity = 1,
-	FaultDefinitionIds = table.freeze({
-		"starter_motor_wear",
-		"battery_drain_fault",
-	}),
-	PositiveTraitDefinitionIds = table.freeze({
-		"factory_tow_package",
-		"low_owner_history",
-	}),
+	FaultDefinitionIds = definition.faultDefinitionIds,
+	PositiveTraitDefinitionIds = definition.positiveTraitDefinitionIds,
 }
 
 return table.freeze(IroncladMule)

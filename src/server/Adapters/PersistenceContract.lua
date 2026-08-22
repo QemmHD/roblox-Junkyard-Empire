@@ -8,12 +8,19 @@ local Result = require(Shared.Util.Result)
 
 local PersistenceContract = {}
 
-local requiredMethods = {
+local requiredMethods = table.freeze({
 	"acquireSession",
+	"heartbeatSession",
 	"releaseSession",
 	"load",
 	"save",
-}
+	"loadVehicle",
+	"saveVehicle",
+	"loadPart",
+	"savePart",
+	"appendTransaction",
+	"getTransaction",
+})
 
 function PersistenceContract.validateAdapter(adapter: any)
 	if type(adapter) ~= "table" then
@@ -28,4 +35,3 @@ function PersistenceContract.validateAdapter(adapter: any)
 end
 
 return table.freeze(PersistenceContract)
-

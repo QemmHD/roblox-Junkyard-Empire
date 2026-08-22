@@ -1,6 +1,12 @@
 # Product Lock
 
-Status: **Owner approved as the Phase 0 baseline on August 22, 2026.** Future changes require an explicit, versioned decision recorded with the affected build.
+Status: **Owner approved as the Phase 0 baseline on August 22, 2026; amended by the Master Implementation Order on August 22, 2026.** Future changes require an explicit, versioned decision recorded with the affected build.
+
+## Master-order amendment
+
+The owner has replaced normal candidate-yard Buy/Pass acquisition with a future server-resolved crane terminal and physical crane delivery. The long-term first playable now connects terminal anticipation, crane spectacle, wreck curiosity, layered part discovery, permanent collector float, mechanical restoration, ownership, and business decisions. The new implementation order restarts at a foundation-only Phase 1 before any of that presentation is built.
+
+The original monetization promise remains controlling: no payment guarantees a rare vehicle, exceptional part, matching-number result, or world-record float. Paid probability modifiers are not approved by this amendment; any future proposal requires a separate policy, disclosure, economy, and trust review before implementation.
 
 ## Pitch
 
@@ -29,9 +35,9 @@ Hunt overlooked wrecks, uncover hidden condition and history, make an informed s
 - The first playable uses one yard and one polished vehicle family.
 - New content must reuse existing systems before new systems are added.
 
-## First playable scope
+## First playable scope direction
 
-One compact yard, two candidates, one seeded vehicle family, visual condition plus hidden fault/positive trait, two repairs, sell/keep/scrap outcomes, cash, one garage slot, minimal persistence, event logging, and one full mobile path.
+One intentionally bounded yard, one crane terminal and reusable delivery rig, one seeded vehicle family with unique installed parts, layered inspection and permanent float discovery, a small physical dismantle/repair path, server-owned disposition choices, visible progression, safe persistence, event logging, and one complete mobile path. Each implementation phase must pass independently before this whole loop is claimed.
 
 ## Explicitly postponed
 

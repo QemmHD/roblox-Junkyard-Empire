@@ -4,13 +4,13 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Phase 1 - bounded core-domain prototype.
+Phase 1 - Master Foundation.
 
-Phase 0 passed and is merged into `main`. The current feature branch implements only generate wreck, discover, inspect, acquisition decision, acquire, and memory-backed vehicle ownership/state. The placeholder Ironclad Mule is created at runtime; no map, repairs, disposition, real persistence, commerce, or public remote API is included.
+Phase 0 and the earlier bounded core-domain prototype are preserved in `main`. The current controlled branch implements the superseding master roadmap's foundation only: typed vehicle/part definitions, schema-versioned unique instances, authoritative IDs, deterministic RNG streams, migration-ready persistence interfaces, and idempotent transaction records. Every gameplay feature flag is disabled. No terminal, crane, part rolling, map, repair, disposition, real persistence, analytics sink, commerce, or remote endpoint runs in this build.
 
 ## Source of truth
 
-The master product and production specification is *Junkyard Empire - Complete AI Production Blueprint*, version 1.0, dated August 22, 2026. If implementation conflicts with that blueprint, the conflict must be raised before changing the design.
+The baseline product and production specification is *Junkyard Empire - Complete AI Production Blueprint*, version 1.0, dated August 22, 2026. The owner-issued `Junkyard Empire - Master Implementation Prompt` of August 22, 2026 supersedes its phase numbering and acquisition direction where the two conflict; the versioned decision is recorded in `docs/product/MASTER_IMPLEMENTATION_ORDER.md`.
 
 ## Repository map
 

@@ -3,35 +3,19 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 
+local ContentRegistry = require(Shared.Definitions.ContentRegistry)
 local IroncladMule = require(Shared.Definitions.IroncladMule)
+local DeterministicRng = require(Shared.Util.DeterministicRng)
 local ErrorCodes = require(Shared.Util.ErrorCodes)
 local Result = require(Shared.Util.Result)
 local ValueValidator = require(Shared.Validation.ValueValidator)
-local VehicleRecordValidator = require(Shared.Validation.VehicleRecordValidator)
+local VehicleInstanceService = require(script.Parent.Parent.Services.VehicleInstanceService)
 
 local WreckGenerator = {}
-
 local MAX_SEED = 2_000_000_000
 
-local function step(seed: number, salt: number, modulus: number): number
-	return (seed * 48271 + salt * 69621 + 12345) % modulus
-end
-
-local function deterministicId(prefix: string, seed: number, salt: number): string
-	return string.format(
-		"%s_%08x-%04x-4%03x-8%03x-%06x%06x",
-		prefix,
-		step(seed, salt, 0x7fffffff),
-		step(seed, salt + 1, 0xffff),
-		step(seed, salt + 2, 0xfff),
-		step(seed, salt + 3, 0xfff),
-		step(seed, salt + 4, 0xffffff),
-		step(seed, salt + 5, 0xffffff)
-	)
-end
-
-local function condition(seed: number, salt: number, minimum: number, spread: number): number
-	return (minimum + step(seed, salt, spread + 1)) / 100
+local function clamp(value: number, minimum: number, maximum: number): number
+	return math.max(minimum, math.min(maximum, value))
 end
 
 function WreckGenerator.generate(seed: any, timestamp: any)
@@ -40,60 +24,44 @@ function WreckGenerator.generate(seed: any, timestamp: any)
 		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.wreck.generation_input")
 	end
 
-	local faultIndex = step(seed, 10, #IroncladMule.FaultDefinitionIds) + 1
-	local positiveIndex = step(seed, 20, #IroncladMule.PositiveTraitDefinitionIds) + 1
-	local record = {
-		schemaVersion = 1,
-		uid = deterministicId("veh", seed, 100),
-		definitionId = IroncladMule.DefinitionId,
-		contentVersion = IroncladMule.ContentVersion,
-		generationSeed = seed,
-		state = "Candidate",
-		ownerUserId = IroncladMule.SystemOwnerUserId,
-		configuration = {
-			trimDefinitionId = IroncladMule.TrimDefinitionId,
-			optionDefinitionIds = {},
-		},
-		acquisition = {
-			sourceDefinitionId = IroncladMule.SourceDefinitionId,
-			acquiredAt = 0,
-			operationId = nil,
-		},
-		condition = {
-			body = condition(seed, 30, 25, 30),
-			powertrain = condition(seed, 40, 30, 30),
-			interior = condition(seed, 50, 25, 35),
-		},
-		mileage = 80_000 + step(seed, 60, 120_001),
-		originality = condition(seed, 70, 60, 30),
-		installedPartIds = {},
-		discoveries = { revealedTraitDefinitionIds = {} },
-		restoration = { completedRepairDefinitionIds = {} },
-		customization = { appliedDefinitionIds = {} },
-		valuation = {
-			currencyDefinitionId = "cash",
-			estimatedMinimum = 700,
-			estimatedMaximum = 1900,
-			valuedAt = timestamp,
-		},
-		provenance = {
-			tagDefinitionIds = { generated_wreck = true },
-			historyEventIds = { deterministicId("history", seed, 200) },
-		},
-		createdAt = timestamp,
-		updatedAt = timestamp,
-	}
-
-	local validation = VehicleRecordValidator.validate(record)
-	if not validation.ok then
-		return validation
+	local definition = ContentRegistry.vehicles[IroncladMule.DefinitionId]
+	if definition == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.wreck.definition_missing") end
+	local rng = DeterministicRng.new(seed, "wreck:" .. definition.definitionId)
+	local baseCondition = rng:nextInteger(30, 50) / 100
+	local condition = {}
+	for _, zoneDefinitionId in definition.conditionZoneDefinitionIds do
+		local zoneRng = rng:fork("condition:" .. zoneDefinitionId)
+		condition[zoneDefinitionId] = clamp(baseCondition + zoneRng:nextInteger(0, 20) / 100 - 0.1, 0.2, 0.7)
 	end
+	local productionYear = rng:nextInteger(definition.productionYearMinimum, definition.productionYearMaximum)
+	local colorDefinitionId = definition.colorDefinitionIds[rng:nextInteger(1, #definition.colorDefinitionIds)]
+	local created = VehicleInstanceService.create(definition, {
+		seed = seed,
+		timestamp = timestamp,
+		ownerUserId = IroncladMule.SystemOwnerUserId,
+		state = "Candidate",
+		sourceDefinitionId = IroncladMule.SourceDefinitionId,
+		sourceRegionDefinitionId = IroncladMule.SourceRegionDefinitionId,
+		trimDefinitionId = IroncladMule.TrimDefinitionId,
+		productionYear = productionYear,
+		condition = condition,
+		mileage = rng:nextInteger(80_000, 200_000),
+		originality = rng:nextInteger(60, 90) / 100,
+		originalColorDefinitionId = colorDefinitionId,
+		matchingNumbersPotential = rng:nextBoolean(0.35),
+		estimatedMinimum = 700,
+		estimatedMaximum = 1900,
+		provenanceTagDefinitionIds = { generated_wreck = true },
+	})
+	if not created.ok then return created end
 
+	local faultRng = rng:fork("hidden_fault")
+	local positiveRng = rng:fork("positive_trait")
 	return Result.ok({
-		record = record,
+		record = created.value,
 		askingPrice = IroncladMule.AcquisitionPrice,
-		faultDefinitionId = IroncladMule.FaultDefinitionIds[faultIndex],
-		positiveTraitDefinitionId = IroncladMule.PositiveTraitDefinitionIds[positiveIndex],
+		faultDefinitionId = IroncladMule.FaultDefinitionIds[faultRng:nextInteger(1, #IroncladMule.FaultDefinitionIds)],
+		positiveTraitDefinitionId = IroncladMule.PositiveTraitDefinitionIds[positiveRng:nextInteger(1, #IroncladMule.PositiveTraitDefinitionIds)],
 	})
 end
 

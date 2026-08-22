@@ -1,6 +1,6 @@
 # Remote Security Contract
 
-No production RemoteEvents or RemoteFunctions are created in Phase 0. The reusable contract is established and tested first.
+No RemoteEvents or RemoteFunctions are created in Master Phase 1. The reusable Phase 0 contract and legacy acquisition-intent fixtures remain regression-tested, but `RemoteEndpoints` and all gameplay flags are false.
 
 ## Intent model
 
@@ -21,5 +21,5 @@ Every future endpoint must:
 8. return a structured client-safe result;
 9. log rejection codes without exposing internals.
 
-The initial `request_purchase_vehicle` schema intentionally accepts only `operationId` and `vehicleId`; a client-provided `pricePaid` field fails validation.
+The legacy `request_purchase_vehicle` fixture intentionally accepts only `operationId` and `vehicleId`; a client-provided `pricePaid` field fails validation. It is not an active endpoint in this build. Phase 2 terminal/crane intents require separately approved schemas and context checks.
 

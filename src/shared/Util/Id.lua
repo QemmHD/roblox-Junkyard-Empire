@@ -13,6 +13,13 @@ function Id.isDefinitionId(value: any): boolean
 		and string.match(value, "^[a-z][a-z0-9_]*$") ~= nil
 end
 
+function Id.isLocalizationKey(value: any): boolean
+	return type(value) == "string"
+		and #value >= 5
+		and #value <= 96
+		and string.match(value, "^[a-z][a-z0-9_]*%.[a-z][a-z0-9_.]*$") ~= nil
+end
+
 function Id.isProfileId(value: any): boolean
 	if type(value) ~= "string" then
 		return false

@@ -36,7 +36,13 @@ Persistent objects use a lowercase domain prefix plus UUID:
 
 Unique IDs are generated only on the server. Clients may echo an ID they legitimately received, but cannot decide or mint authoritative identity.
 
+Foundation generation supports two server-only modes:
+
+- GUID identity for normal authoritative creation;
+- namespaced deterministic UUID-shaped identity for reproducible fixtures and auditable seeded generation.
+
+Changing the namespace produces an independent deterministic stream. Reusing the same seed/namespace intentionally reproduces the same identity, so later acquisition services must enforce seed/operation uniqueness before persistence.
+
 ## Versioning
 
 Schema version describes serialized structure. Content version describes definition behavior. Event version describes analytics meaning. These versions change independently.
-

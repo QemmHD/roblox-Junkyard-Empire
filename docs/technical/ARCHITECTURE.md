@@ -11,6 +11,8 @@ ReplicatedStorage/Shared
   Config/
   Types/
   Definitions/
+    Vehicles/
+    Parts/
   Net/
   Validation/
   Util/
@@ -18,6 +20,7 @@ ReplicatedStorage/Shared
 ServerScriptService/Server
   Bootstrap
   Services/
+  Migrations/
   Adapters/
   Tests/
 
@@ -52,13 +55,15 @@ Workspace
 
 Services for inventory, market, property, contracts, purchases, LiveOps, and social systems remain interface placeholders until their phase dependencies are satisfied.
 
-## Phase 1 bounded prototype implementation
+## Master Phase 1 foundation implementation
 
-- `WreckGenerator` deterministically creates one valid Ironclad Mule candidate and keeps its fault/positive trait server-only.
-- `CoreLoopService` owns the per-session candidate lifecycle, reveal authorization, acquisition decision, canonical state transitions, exactly-once cash charge, and profile reference.
-- `MemoryVehicleRepository` retains validated vehicle records for the running development server only.
-- `MemoryPersistenceAdapter` retains the corresponding profile ownership under the existing session lock; `FeatureFlags.Persistence` remains false because no DataStore is used.
-- `PrototypeRuntime` creates one primitive wreck and a sequential ProximityPrompt at server runtime. It does not alter the saved Workspace or accept client-authored prices, state, ownership, or hidden facts.
+- `ContentRegistry` contains one validated vehicle family and six independently validated part definitions. Cross-reference validation proves all nine default slots resolve to compatible definitions.
+- `VehicleInstanceService` and `PartInstanceService` construct schema-v2 unique records from validated definitions and server inputs. Part collector identity, original float, wear seeds, matching-number facts, and origin are immutable.
+- `DeterministicRng` provides named, reproducible server streams; `IdService` provides both authoritative GUIDs and deterministic audit IDs without using client randomness.
+- `SchemaMigrationService` runs explicit sequential migrations. Vehicle and part v1 fixtures migrate to v2 and validate; future or missing schema steps fail safely.
+- `PersistenceContract` separates profiles, vehicles, parts, and transaction records behind session ownership and heartbeat methods. `MemoryPersistenceAdapter` implements that interface for tests only; real persistence remains disabled.
+- `TransactionBoundary` records Pending → Committed/Rejected/Failed state, blocks concurrent duplicates, rejects operation-ID reuse with a different payload, and returns the cached outcome for an identical retry.
+- The earlier `CoreLoopService` and `WreckGenerator` remain as regression-tested domain code, but `CoreDomainPrototype`, acquisition, inspection, economy mutation, and all presentation/platform flags are disabled. `PrototypeRuntime` exits without creating Workspace objects.
 
 ## Vehicle states
 

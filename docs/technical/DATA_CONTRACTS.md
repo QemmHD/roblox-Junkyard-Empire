@@ -1,6 +1,6 @@
 # Canonical Data Contracts
 
-Status: **Owner approved as the Phase 0 baseline on August 22, 2026.** PlayerProfile, VehicleRecord, PartRecord, transaction, remote-security, analytics, and persistence changes must be deliberate, versioned, tested, and documented.
+Status: **Owner-approved Phase 0 baseline, deliberately evolved for Master Phase 1 on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord are schema v2; transaction and definition records begin at schema v1. Every change has deterministic migration fixtures.
 
 ## PlayerProfile
 
@@ -22,11 +22,13 @@ A vehicle has a persistent UUID independent of its immutable content `definition
 
 Display names are content/localization data and never appear as persistent identifiers.
 
-Phase 1 candidates use the approved non-optional `ownerUserId` contract with system custody user ID `1` while in `Candidate`. Successful acquisition replaces custody with the player user ID and walks the existing state machine to `Stored`; the schema remains version 1.
+Master Phase 1 adds a deterministic vehicle-history seed, immutable serial, source region, original/current color, matching-number potential, bounded removed-part history, restoration history/state, market summary, provenance discovery fields, and operation lock. Candidate custody remains user ID `1`; player ownership still uses the canonical state machine. The v1→v2 migration adds safe deterministic defaults without mutating its source input.
 
 ## PartRecord
 
-A unique part has its own UUID, definition/category/configuration IDs, condition/wear, optional source-vehicle association, compatibility definitions, value metadata, and an explicit location state. Installed parts require both a vehicle UUID and slot definition ID; inventory/pending parts cannot retain installation references.
+A unique part has its own UUID and definition reference, permanent `originalFloat`, permanent wear and wear-pattern seeds, separate mechanical health, originality class, matching-number fact, original-vehicle identity, restoration/discovery/provenance summaries, market summary, valuation timestamp, operation lock, and explicit location. Compatibility lives in shared definitions rather than being duplicated into every saved instance. Installed parts require both a vehicle UUID and slot definition ID; inventory/pending parts cannot retain installation references.
+
+`originalFloat`, wear seeds, definition identity, originality, matching-number facts, original vehicle/serial, and creation timestamp are immutable through both the domain mutation validator and persistence adapter. Restoration may change mechanical health, visual quality, state, and history without changing collector identity.
 
 ## Transaction boundary
 
@@ -36,4 +38,12 @@ Every future important mutation enters through a server transaction request cont
 
 Gameplay services will depend on an adapter contract exposing session acquisition/release, load, and save. Load/save require the active session ID so a caller cannot write merely because some server holds a lock. The current `MemoryPersistenceAdapter` exists only for deterministic development tests. `FeatureFlags.Persistence` remains false and no DataStore API is called.
 
-The Phase 1 slice adds a separate validated `MemoryVehicleRepository` so the profile stores only the canonical vehicle UUID reference. Both memory abstractions are server-lifetime development storage, not claims of cross-session persistence.
+The foundation persistence contract now exposes session acquisition/heartbeat/release, profile load/save, separate vehicle and part load/save, and transaction append/read. The current memory implementations are server-lifetime test storage, not claims of cross-session persistence. Real DataStore retries, autosave, shutdown save, stale-lock takeover, backup inspection, and production recovery are deliberately deferred to the later persistence implementation phase.
+
+## Definitions
+
+VehicleDefinition and PartDefinition schema v1 are immutable content contracts. They carry content version separately from instance schema version. Validators reject invalid/duplicate IDs, impossible years, negative values, impossible float ranges, broken slot references, category mismatches, unsupported originality, and matching-number claims on ineligible components.
+
+## Transaction records
+
+TransactionRecord schema v1 stores operation identity, intent/transaction definitions, actor, canonical request fingerprint, Pending/Committed/Rejected/Failed status, timestamps, safe result code, related unique items, and optional balance arithmetic. Identical retries return the cached outcome without rerunning settlement; a reused operation ID with different intent data is a conflict.

@@ -67,9 +67,9 @@ function PhaseOneCoreLoopTest.run(): number
 	end
 
 	check(BuildConfig.Phase == 1, "build must explicitly enter Phase 1")
-	check(BuildConfig.SchemaVersion == 1, "approved schema version must remain unchanged")
-	check(FeatureFlags.CoreDomainPrototype, "core prototype flag must be enabled")
-	check(FeatureFlags.Acquisition and FeatureFlags.Inspection and FeatureFlags.EconomyMutations, "bounded loop flags must be enabled")
+	check(BuildConfig.SchemaVersion == 2, "foundation record schema version must be explicit")
+	check(FeatureFlags.FoundationArchitecture, "master foundation flag must be enabled")
+	check(not FeatureFlags.CoreDomainPrototype and not FeatureFlags.Acquisition and not FeatureFlags.Inspection and not FeatureFlags.EconomyMutations, "superseded prototype runtime must remain disabled")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.Monetization, "later platform systems must remain disabled")
 
 	local invalidGeneration = WreckGenerator.generate(-1, 1000)
@@ -80,7 +80,7 @@ function PhaseOneCoreLoopTest.run(): number
 	check(generatedA.ok and generatedB.ok and generatedC.ok, "bounded wreck seeds must generate")
 	check(generatedA.value.record.uid == generatedB.value.record.uid, "same seed must produce stable vehicle identity")
 	check(generatedA.value.record.uid ~= generatedC.value.record.uid, "different seed must produce different vehicle identity")
-	check(generatedA.value.record.condition.body == generatedB.value.record.condition.body, "same seed must produce stable condition")
+	check(generatedA.value.record.condition.structural == generatedB.value.record.condition.structural, "same seed must produce stable condition")
 	check(generatedA.value.faultDefinitionId == generatedB.value.faultDefinitionId, "same seed must produce stable hidden fault")
 	check(generatedA.value.positiveTraitDefinitionId == generatedB.value.positiveTraitDefinitionId, "same seed must produce stable positive trait")
 	check(VehicleRecordValidator.validate(generatedA.value.record).ok, "generated wreck record must satisfy the approved contract")
@@ -154,7 +154,8 @@ function PhaseOneCoreLoopTest.run(): number
 	check(countEvent(events, "vehicle_state_changed") == 4, "canonical acquisition path must emit four state transitions")
 	check(hasEvent(events, "vehicle_acquired") and hasEvent(events, "first_vehicle_acquired"), "successful acquisition analytics must complete")
 
-	check(service:acquire(123, candidate.value.vehicleId, OPERATION_ID).code == ErrorCodes.DUPLICATE_OPERATION, "replayed operation must be rejected")
+	local replayedAcquisition = service:acquire(123, candidate.value.vehicleId, OPERATION_ID)
+	check(replayedAcquisition.ok and replayedAcquisition.replayed == true, "replayed operation must return the original result without rerunning settlement")
 	check(service:getProfile(123).value.currencies.cash == 1300, "replayed operation must not double-charge")
 	check(service:acquire(123, candidate.value.vehicleId, OPERATION_ID_2).code == ErrorCodes.INVALID_STATE, "new operation cannot reacquire stored vehicle")
 

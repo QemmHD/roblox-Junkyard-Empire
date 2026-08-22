@@ -15,18 +15,21 @@ local testCount = 0
 local baselineTestCount = 0
 local contractTestCount = 0
 local phaseOneTestCount = 0
+local masterFoundationTestCount = 0
 if BuildConfig.DebugEnabled then
 	local FoundationContractTest = require(script.Parent.Tests.FoundationContractTest)
 	local PhaseZeroContractTest = require(script.Parent.Tests.PhaseZeroContractTest)
 	local PhaseOneCoreLoopTest = require(script.Parent.Tests.PhaseOneCoreLoopTest)
+	local MasterFoundationTest = require(script.Parent.Tests.MasterFoundationTest)
 	baselineTestCount = FoundationContractTest.run()
 	contractTestCount = PhaseZeroContractTest.run()
 	phaseOneTestCount = PhaseOneCoreLoopTest.run()
-	testCount = baselineTestCount + contractTestCount + phaseOneTestCount
+	masterFoundationTestCount = MasterFoundationTest.run()
+	testCount = baselineTestCount + contractTestCount + phaseOneTestCount + masterFoundationTestCount
 end
 
 print(string.format(
-	"[JunkyardEmpire] Runtime ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d phaseOneTests=%d tests=%d",
+	"[JunkyardEmpire] Runtime ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d phaseOneTests=%d masterFoundationTests=%d tests=%d",
 	BuildConfig.Environment,
 	BuildConfig.BuildVersion,
 	BuildConfig.SchemaVersion,
@@ -34,5 +37,6 @@ print(string.format(
 	baselineTestCount,
 	contractTestCount,
 	phaseOneTestCount,
+	masterFoundationTestCount,
 	testCount
 ))

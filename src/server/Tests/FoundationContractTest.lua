@@ -27,7 +27,7 @@ function FoundationContractTest.run(): number
 	end
 
 	check(BuildConfig.Environment == "Development", "development environment must be explicit")
-	check(BuildConfig.SchemaVersion == 1, "schema version must begin at one")
+	check(BuildConfig.SchemaVersion == 2, "master foundation record schema version must be explicit")
 	check(FeatureFlags.Monetization == false, "monetization must remain locked")
 	check(FeatureFlags.MultiplayerEconomy == false, "multiplayer economy must remain locked")
 	check(SourceSyncSentinel.MappingVersion == 1, "source sync mapping version must be explicit")
