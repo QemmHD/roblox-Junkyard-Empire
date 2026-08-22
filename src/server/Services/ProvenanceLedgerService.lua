@@ -7,12 +7,14 @@ local ProvenanceConfig = require(Shared.Config.ProvenanceConfig)
 local CustodyConfig = require(Shared.Config.CustodyConfig)
 local PartRecordTypes = require(Shared.Types.PartRecordTypes)
 local ProvenanceTypes = require(Shared.Types.ProvenanceTypes)
+local CustodyWriteSetTypes = require(Shared.Types.CustodyWriteSetTypes)
 local DeepFreeze = require(Shared.Util.DeepFreeze)
 local ErrorCodes = require(Shared.Util.ErrorCodes)
 local Id = require(Shared.Util.Id)
 local Result = require(Shared.Util.Result)
 local ValueValidator = require(Shared.Validation.ValueValidator)
 local PartRecordValidator = require(Shared.Validation.PartRecordValidator)
+local CustodyWriteSetValidator = require(Shared.Validation.CustodyWriteSetValidator)
 local ProvenanceEventValidator = require(Shared.Validation.ProvenanceEventValidator)
 local RecoveryResultValidator = require(Shared.Validation.RecoveryResultValidator)
 local VehicleRecordValidator = require(Shared.Validation.VehicleRecordValidator)
@@ -571,32 +573,41 @@ function ProvenanceLedgerService:appendOwnershipBundle(vehicleRecord: any, partR
 	if replayedCount == #plans then
 		for _, plan in plans do table.insert(outcomes, plan.outcome) end
 	else
-		if self._onAppendBatch then
-			local stagedEvents = {}
-			local stagedRecords = {}
-			for _, plan in plans do
-				table.insert(stagedEvents, DeepFreeze.copy(plan.event))
-				table.insert(stagedRecords, DeepFreeze.copy(plan.record))
-			end
-			local sinkOk, accepted = pcall(self._onAppendBatch, DeepFreeze.copy(stagedEvents), DeepFreeze.copy(stagedRecords))
-			if not sinkOk or accepted == false then
-				return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.batch_sink")
-			end
-		end
-		for _, plan in plans do table.insert(outcomes, self:_commitPrepared(plan)) end
+		for _, plan in plans do table.insert(outcomes, { event = plan.event, record = plan.record }) end
 	end
 
 	local projectedParts = {}
 	local events = {}
+	local preparedAt = 0
 	for index, outcome in outcomes do
 		table.insert(events, outcome.event)
+		preparedAt = math.max(preparedAt, outcome.event.recordedAt)
 		if index > 1 then table.insert(projectedParts, outcome.record) end
 	end
-	return success({
+	local writeSet = {
+		schemaVersion = CustodyWriteSetTypes.CURRENT_SCHEMA_VERSION,
+		operationId = input.operationId,
+		actorUserId = input.actorUserId,
+		ownerUserIdBefore = input.expectedOwnerUserId,
+		ownerUserIdAfter = input.newOwnerUserId,
+		vehicleId = outcomes[1].record.uid,
 		vehicleRecord = outcomes[1].record,
 		partRecords = projectedParts,
 		events = events,
-	}, replayedCount == #plans)
+		preparedAt = preparedAt,
+	}
+	local writeSetValidation = CustodyWriteSetValidator.validate(writeSet)
+	if not writeSetValidation.ok then return writeSetValidation end
+	if replayedCount == 0 then
+		if self._onAppendBatch then
+			local sinkOk, accepted = pcall(self._onAppendBatch, DeepFreeze.copy(writeSet))
+			if not sinkOk or accepted == false then
+				return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.batch_sink")
+			end
+		end
+		for _, plan in plans do self:_commitPrepared(plan) end
+	end
+	return success(writeSet, replayedCount == #plans)
 end
 
 function ProvenanceLedgerService:getHistory(entityType: string, entityId: string)

@@ -9,7 +9,9 @@ local CustodyConfig = require(Shared.Config.CustodyConfig)
 local ContentRegistry = require(Shared.Definitions.ContentRegistry)
 local ProvenanceTypes = require(Shared.Types.ProvenanceTypes)
 local TransactionTypes = require(Shared.Types.TransactionTypes)
+local CustodyWriteSetTypes = require(Shared.Types.CustodyWriteSetTypes)
 local ErrorCodes = require(Shared.Util.ErrorCodes)
+local CustodyWriteSetValidator = require(Shared.Validation.CustodyWriteSetValidator)
 local WreckPoolRegistry = require(script.Parent.Parent.Definitions.WreckPoolRegistry)
 local CustodyTransferService = require(script.Parent.Parent.Services.CustodyTransferService)
 local ProvenanceLedgerService = require(script.Parent.Parent.Services.ProvenanceLedgerService)
@@ -100,6 +102,7 @@ function AtomicCustodyFoundationTest.run(): number
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "custody runtime, persistence, and economy must remain disabled")
 	check(CustodyConfig.Version == 1 and CustodyConfig.TransferableVehicleStates.InTransit, "custody states must be explicit configuration")
 	check(not CustodyConfig.TransferableVehicleStates.Scrapped and not CustodyConfig.TransferableVehicleStates.InBay, "terminal and active-work states must not transfer")
+	check(CustodyWriteSetTypes.CURRENT_SCHEMA_VERSION == 1, "custody write set must be schema-versioned")
 	local recovery = generatedRecovery()
 	local transactionRecords = {}
 	local ledger, service = createHarness(recovery, nil, transactionRecords)
@@ -116,6 +119,7 @@ function AtomicCustodyFoundationTest.run(): number
 	check(transferred.value.vehicleRecord.lockedByOperationId == nil, "successful custody settlement must release matching vehicle lock")
 	check(#transferred.value.partRecords == #recovery.partRecords, "every installed part must return in the committed bundle")
 	check(#transferred.value.events == #recovery.partRecords + 1, "every entity must receive one custody event")
+	check(CustodyWriteSetValidator.validate(transferred.value).ok, "committed custody write set must validate")
 	check(allHistoriesHaveCount(ledger, recovery, 2), "all vehicle and part ledgers must commit together")
 	check(ledger:getCurrentOwner("Vehicle", recovery.vehicleRecord.uid).value == 456, "ledger vehicle owner must advance")
 
@@ -139,6 +143,18 @@ function AtomicCustodyFoundationTest.run(): number
 		check(event.ownerUserIdBefore == 123 and event.ownerUserIdAfter == 456, "bundle event must preserve custody transition")
 	end
 	check(table.isfrozen(transferred.value) and table.isfrozen(transferred.value.partRecords), "committed custody result must be recursively frozen")
+	local injectedWriteSet = copy(transferred.value)
+	injectedWriteSet.clientPrice = 1
+	check(not CustodyWriteSetValidator.validate(injectedWriteSet).ok, "write set must reject unknown economic fields")
+	local detachedWriteSet = copy(transferred.value)
+	detachedWriteSet.vehicleRecord.provenance.historyEventIds[#detachedWriteSet.vehicleRecord.provenance.historyEventIds] = COLLISION_EVENT_ID
+	check(not CustodyWriteSetValidator.validate(detachedWriteSet).ok, "write set must reject detached vehicle event reference")
+	local wrongOwnerWriteSet = copy(transferred.value)
+	wrongOwnerWriteSet.partRecords[1].location.ownerUserId = 789
+	check(not CustodyWriteSetValidator.validate(wrongOwnerWriteSet).ok, "write set must reject inconsistent part destination owner")
+	local missingWriteSetPart = copy(transferred.value)
+	table.remove(missingWriteSetPart.partRecords)
+	check(not CustodyWriteSetValidator.validate(missingWriteSetPart).ok, "write set must reject missing part projection")
 	local transaction = service:getTransaction(TRANSFER_OPERATION)
 	check(transaction.ok and transaction.value.status == TransactionTypes.Statuses.Committed, "custody transaction must commit through transaction boundary")
 	check(transaction.value.relatedVehicleId == recovery.vehicleRecord.uid, "transaction audit must link the vehicle")
@@ -215,10 +231,13 @@ function AtomicCustodyFoundationTest.run(): number
 	local batchSinkSawFrozen = false
 	batchLedger = ProvenanceLedgerService.new({
 		clock = function() return 90_100 end,
-		onAppendBatch = function(events, records)
+		onAppendBatch = function(writeSet)
 			batchSinkCalls += 1
 			batchSinkSawPreCommit = allHistoriesHaveCount(batchLedger, recovery, 1)
-			batchSinkSawFrozen = table.isfrozen(events) and table.isfrozen(records)
+			batchSinkSawFrozen = table.isfrozen(writeSet)
+				and table.isfrozen(writeSet.events)
+				and table.isfrozen(writeSet.partRecords)
+				and CustodyWriteSetValidator.validate(writeSet).ok
 			return true
 		end,
 	})
