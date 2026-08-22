@@ -66,7 +66,7 @@ function PhaseOneCoreLoopTest.run(): number
 		checks += 1
 	end
 
-	check(BuildConfig.Phase == 1, "build must explicitly enter Phase 1")
+	check(BuildConfig.Phase >= 1 and BuildConfig.Phase <= 2, "build must preserve Phase 1 contracts")
 	check(BuildConfig.SchemaVersion == 2, "foundation record schema version must be explicit")
 	check(FeatureFlags.FoundationArchitecture, "master foundation flag must be enabled")
 	check(not FeatureFlags.CoreDomainPrototype and not FeatureFlags.Acquisition and not FeatureFlags.Inspection and not FeatureFlags.EconomyMutations, "superseded prototype runtime must remain disabled")

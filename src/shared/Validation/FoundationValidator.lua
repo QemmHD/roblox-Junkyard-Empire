@@ -39,10 +39,13 @@ function FoundationValidator.validate()
 		end
 	end
 
-	if BuildConfig.Phase ~= 1
+	if (BuildConfig.Phase ~= 1 and BuildConfig.Phase ~= 2)
 		or FeatureFlags.FoundationArchitecture ~= true
 		or FeatureFlags.FoundationDiagnostics ~= true then
 		return Result.err("FOUNDATION_PHASE_ONE_FLAGS", "error.foundation.phase_one_flags")
+	end
+	if BuildConfig.Phase == 2 and FeatureFlags.WreckProbabilityInfrastructure ~= true then
+		return Result.err("FOUNDATION_PHASE_TWO_FLAGS", "error.foundation.phase_two_flags")
 	end
 
 	for _, flagName in deferredFlags do

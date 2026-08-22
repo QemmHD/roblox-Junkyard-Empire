@@ -1,6 +1,6 @@
 # Canonical Data Contracts
 
-Status: **Owner-approved Phase 0 baseline, deliberately evolved for Master Phase 1 on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord are schema v2; transaction and definition records begin at schema v1. Every change has deterministic migration fixtures.
+Status: **Owner-approved Phase 0 baseline, deliberately evolved through the Phase 2 probability foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; transaction, definition, wreck-pool, salvage-guarantee, and recovery-result records begin at schema v1. Existing record schemas did not change in Phase 2, so no new migration was required.
 
 ## PlayerProfile
 
@@ -43,6 +43,14 @@ The foundation persistence contract now exposes session acquisition/heartbeat/re
 ## Definitions
 
 VehicleDefinition and PartDefinition schema v1 are immutable content contracts. They carry content version separately from instance schema version. Validators reject invalid/duplicate IDs, impossible years, negative values, impossible float ranges, broken slot references, category mismatches, unsupported originality, and matching-number claims on ineligible components.
+
+WreckPoolDefinition schema v1 is server-only and immutable. It stores pool ID/version, localization reference, access tier, earned-currency cost, family/trim weights, condition/part curves, originality/history weights, missing/severe-damage/rare-component tendencies, reward constraints, guarantee hooks, and simulation gates. Production calculations reference IDs, never display strings.
+
+## RecoveryResult
+
+RecoveryResult schema v1 is the immutable award snapshot created before any future reveal or crane presentation. It links audit/transaction ID, player, pool ID/version, generation seed, selected vehicle/configuration, an owned InTransit VehicleRecord, installed PartRecords, permanent float/mechanical/originality/history facts, separated rarity metadata, preliminary planning value, guarantee state before/after, and timestamp. Presentation close, skip, disconnect, or retry cannot mutate or reroll this snapshot.
+
+Starter recovery costs and preliminary/quick-sell values are development planning metadata, not a production economy or persistence claim.
 
 ## Transaction records
 

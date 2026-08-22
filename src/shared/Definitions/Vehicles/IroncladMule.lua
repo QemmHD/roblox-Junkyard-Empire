@@ -20,6 +20,8 @@ local definition = {
 	}),
 	trimDefinitionIds = table.freeze({
 		"ironclad_mule_utility_trim",
+		"ironclad_mule_fleet_trim",
+		"ironclad_mule_survivor_trim",
 	}),
 	colorDefinitionIds = table.freeze({
 		"oxide_red",

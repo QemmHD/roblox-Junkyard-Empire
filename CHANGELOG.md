@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Merged approved PR #3 / Master Phase 1 into `main`, then created controlled branch `codex/phase-2-wreck-pools` from merge commit `45a30a5`.
+- Added three server-only recovery source prototypes: Municipal Tow Load, Insurance Recovery, and Collector Recovery, with immutable versioned IDs and distinct cost, trim, condition, completeness, originality, rare-component, damage, history, guarantee, and planning configurations.
+- Added stable weighted selection, uniform/weighted-bucket/bimodal/truncated-normal-like float generation, compatible deterministic part generation, preliminary multidimensional valuation, and explicitly isolated RNG namespaces.
+- Added canonical deep-frozen RecoveryResult records, development-memory recovery transactions, server-resolved seeds/cost/access, exact replay behavior, duplicate-item prevention, and explicit pool-specific salvage-guarantee counters.
+- Added 100,000-recovery-per-pool probability/economy simulations with enforced tolerance gates and comprehensive Phase 2 server tests while retaining all 481 earlier checks.
 - Started the owner-approved Master Implementation Order on isolated branch `codex/phase-1-master-foundation`; all gameplay/platform feature flags are disabled for this foundation build.
 - Added schema-v1 vehicle/part definitions, one Ironclad Mule family, six part definitions, nine physical slots, and strict cross-reference/content validation.
 - Evolved VehicleRecord and PartRecord to schema v2 with sequential v1 migrations, permanent collector identity, provenance/market summaries, and bounded histories.
