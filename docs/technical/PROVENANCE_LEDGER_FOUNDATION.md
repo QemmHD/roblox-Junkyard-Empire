@@ -68,7 +68,7 @@ The append is staged and validated before memory state changes. If the configure
 - Successful custody changes increment `previousOwnerCount` exactly once.
 - Part projections are copied and validated, so `originalFloat`, wear seeds, matching-number identity, and other collector identity fields remain unchanged.
 
-Whole-vehicle sales will need a later transaction that moves the vehicle and all installed parts as one atomic custody bundle. This foundation deliberately rejects the unsafe partial case rather than pretending that transaction exists.
+The descendant atomic-custody branch adds that complete vehicle-plus-installed-parts transaction while retaining this foundation's rejection of unsafe single-entity transfers. Economy settlement and durable persistence remain separate work.
 
 ## Scope locks
 

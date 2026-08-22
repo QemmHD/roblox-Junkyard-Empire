@@ -1,0 +1,115 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+
+local DeepFreeze = require(Shared.Util.DeepFreeze)
+local ErrorCodes = require(Shared.Util.ErrorCodes)
+local Id = require(Shared.Util.Id)
+local Result = require(Shared.Util.Result)
+local ValueValidator = require(Shared.Validation.ValueValidator)
+local TransactionBoundary = require(script.Parent.TransactionBoundary)
+
+local CustodyTransferService = {}
+CustodyTransferService.__index = CustodyTransferService
+
+local REQUEST_KEYS = {
+	operationId = true,
+	actorUserId = true,
+	vehicleId = true,
+	expectedOwnerUserId = true,
+	newOwnerUserId = true,
+}
+
+local function positiveUserId(value: any): boolean
+	return ValueValidator.isNonNegativeInteger(value) and value > 0
+end
+
+local function validateRequest(request: any)
+	if type(request) ~= "table" then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.custody.request")
+	end
+	for key in request do
+		if type(key) ~= "string" or not REQUEST_KEYS[key] then
+			return Result.err(ErrorCodes.VALIDATION_FAILED, "error.custody.unexpected_field")
+		end
+	end
+	if not Id.isOperationId(request.operationId)
+		or not Id.isUniqueId(request.vehicleId, "veh")
+		or not positiveUserId(request.actorUserId)
+		or not positiveUserId(request.expectedOwnerUserId)
+		or not positiveUserId(request.newOwnerUserId)
+		or request.newOwnerUserId == request.expectedOwnerUserId then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.custody.request")
+	end
+	return Result.ok(request)
+end
+
+function CustodyTransferService.new(options: any)
+	assert(type(options) == "table" and type(options.provenanceLedger) == "table", "provenanceLedger required")
+	assert(type(options.provenanceLedger.appendOwnershipBundle) == "function", "valid provenanceLedger required")
+	local self = setmetatable({}, CustodyTransferService)
+	self._ledger = options.provenanceLedger
+	self._clock = options.clock or os.time
+	self._boundary = TransactionBoundary.new({
+		clock = self._clock,
+		onRecord = options.onTransactionRecord,
+	})
+	return self
+end
+
+function CustodyTransferService:transferVehicleBundle(request: any, vehicleRecord: any, partRecords: any)
+	local requestValidation = validateRequest(request)
+	if not requestValidation.ok then return requestValidation end
+	if type(vehicleRecord) ~= "table" or vehicleRecord.uid ~= request.vehicleId
+		or not ValueValidator.isArray(partRecords) then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.custody.bundle")
+	end
+	local partIds = {}
+	for _, partRecord in partRecords do
+		if type(partRecord) ~= "table" or not Id.isUniqueId(partRecord.uid, "part") or partIds[partRecord.uid] then
+			return Result.err(ErrorCodes.VALIDATION_FAILED, "error.custody.part_identity")
+		end
+		partIds[partRecord.uid] = true
+	end
+	local clockOk, requestedAt = pcall(self._clock)
+	if not clockOk or not ValueValidator.isNonNegativeInteger(requestedAt) then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.custody.clock")
+	end
+	local transactionRequest = {
+		operationId = request.operationId,
+		transactionDefinitionId = "vehicle_custody_transfer",
+		intentDefinitionId = "server_transfer_vehicle_bundle",
+		actorUserId = request.actorUserId,
+		createdAt = requestedAt,
+		payload = {
+			vehicleId = request.vehicleId,
+			expectedOwnerUserId = request.expectedOwnerUserId,
+			newOwnerUserId = request.newOwnerUserId,
+			partIds = partIds,
+		},
+	}
+	local outcome = self._boundary:execute(transactionRequest, {
+		authorize = function()
+			return request.actorUserId == request.expectedOwnerUserId
+				and vehicleRecord.ownerUserId == request.actorUserId
+		end,
+	}, function()
+		return self._ledger:appendOwnershipBundle(vehicleRecord, partRecords, {
+			operationId = request.operationId,
+			actorUserId = request.actorUserId,
+			expectedOwnerUserId = request.expectedOwnerUserId,
+			newOwnerUserId = request.newOwnerUserId,
+		})
+	end)
+	if not outcome.ok then return outcome end
+	local protected = Result.ok(DeepFreeze.copy(outcome.value))
+	if outcome.replayed then protected.replayed = true end
+	return protected
+end
+
+function CustodyTransferService:getTransaction(operationId: string)
+	return self._boundary:getRecord(operationId)
+end
+
+return CustodyTransferService

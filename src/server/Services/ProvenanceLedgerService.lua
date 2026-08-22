@@ -4,14 +4,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 
 local ProvenanceConfig = require(Shared.Config.ProvenanceConfig)
+local CustodyConfig = require(Shared.Config.CustodyConfig)
 local PartRecordTypes = require(Shared.Types.PartRecordTypes)
 local ProvenanceTypes = require(Shared.Types.ProvenanceTypes)
+local CustodyWriteSetTypes = require(Shared.Types.CustodyWriteSetTypes)
 local DeepFreeze = require(Shared.Util.DeepFreeze)
 local ErrorCodes = require(Shared.Util.ErrorCodes)
 local Id = require(Shared.Util.Id)
 local Result = require(Shared.Util.Result)
 local ValueValidator = require(Shared.Validation.ValueValidator)
 local PartRecordValidator = require(Shared.Validation.PartRecordValidator)
+local CustodyWriteSetValidator = require(Shared.Validation.CustodyWriteSetValidator)
 local ProvenanceEventValidator = require(Shared.Validation.ProvenanceEventValidator)
 local RecoveryResultValidator = require(Shared.Validation.RecoveryResultValidator)
 local VehicleRecordValidator = require(Shared.Validation.VehicleRecordValidator)
@@ -101,6 +104,34 @@ local function recordIdentity(record: any)
 	return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.record_identity")
 end
 
+local function immutableRecordFingerprint(record: any, entityType: string): string
+	if entityType == ProvenanceTypes.EntityTypes.Vehicle then
+		return canonical({
+			uid = record.uid,
+			definitionId = record.definitionId,
+			contentVersion = record.contentVersion,
+			generationSeed = record.generationSeed,
+			vehicleHistorySeed = record.vehicleHistorySeed,
+			vehicleSerial = record.vehicleSerial,
+			createdAt = record.createdAt,
+		})
+	end
+	return canonical({
+		uid = record.uid,
+		definitionId = record.definitionId,
+		contentVersion = record.contentVersion,
+		categoryDefinitionId = record.categoryDefinitionId,
+		originalFloat = record.originalFloat,
+		wearSeed = record.wearSeed,
+		wearPatternSeed = record.wearPatternSeed,
+		originalityType = record.originalityType,
+		matchingNumbers = record.matchingNumbers,
+		originalVehicleId = record.originalVehicleId,
+		originalVehicleSerial = record.originalVehicleSerial,
+		createdAt = record.createdAt,
+	})
+end
+
 local function historyIdsMatch(first: {string}, second: {string}): boolean
 	if #first ~= #second then return false end
 	for index, value in first do
@@ -134,6 +165,7 @@ function ProvenanceLedgerService.new(options: any?)
 	self._clock = options and options.clock or os.time
 	self._eventIdFactory = options and options.eventIdFactory or IdService.newHistoryEventId
 	self._onAppend = options and options.onAppend or nil
+	self._onAppendBatch = options and options.onAppendBatch or nil
 	self._entities = {}
 	self._eventsById = {}
 	self._operations = {}
@@ -160,6 +192,7 @@ function ProvenanceLedgerService:_prepareRegistration(record: any, events: {any}
 		ownerUserId = identity.value.ownerUserId,
 		historyEventIds = eventIds,
 		events = events,
+		immutableRecordFingerprint = immutableRecordFingerprint(record, identity.value.entityType),
 	})
 	local existing = self._entities[key]
 	if existing ~= nil then
@@ -186,6 +219,7 @@ function ProvenanceLedgerService:_prepareRegistration(record: any, events: {any}
 			events = copy(events),
 			historyEventIds = eventIds,
 			registrationFingerprints = { [registrationFingerprint] = true },
+			immutableRecordFingerprint = immutableRecordFingerprint(record, identity.value.entityType),
 		},
 	})
 end
@@ -261,7 +295,7 @@ local function validateAppendInput(input: any)
 	return Result.ok(input)
 end
 
-local function projectRecord(record: any, event: any)
+local function projectRecord(record: any, event: any, allowCustodyBundle: boolean?)
 	local nextRecord = copy(record)
 	table.insert(nextRecord.provenance.historyEventIds, event.eventId)
 	nextRecord.updatedAt = math.max(nextRecord.updatedAt, event.recordedAt)
@@ -281,16 +315,22 @@ local function projectRecord(record: any, event: any)
 		end
 	elseif event.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.OwnershipTransferred then
 		if event.entityType == ProvenanceTypes.EntityTypes.Vehicle then
-			if next(nextRecord.installedPartIds) ~= nil then
+			if not CustodyConfig.TransferableVehicleStates[nextRecord.state] then
+				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.vehicle_transfer_state")
+			end
+			if next(nextRecord.installedPartIds) ~= nil and not allowCustodyBundle then
 				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.vehicle_transfer_bundle_required")
 			end
 			nextRecord.ownerUserId = event.ownerUserIdAfter
 		else
-			if nextRecord.location.state ~= PartRecordTypes.LocationStates.Inventory then
+			local transferable = nextRecord.location.state == PartRecordTypes.LocationStates.Inventory
+				or (allowCustodyBundle and nextRecord.location.state == PartRecordTypes.LocationStates.Installed)
+			if not transferable then
 				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.part_transfer_location")
 			end
 			nextRecord.location.ownerUserId = event.ownerUserIdAfter
 		end
+		if nextRecord.lockedByOperationId == event.operationId then nextRecord.lockedByOperationId = nil end
 		nextRecord.marketData.previousOwnerCount += 1
 	end
 	local validation = if event.entityType == ProvenanceTypes.EntityTypes.Vehicle
@@ -300,7 +340,7 @@ local function projectRecord(record: any, event: any)
 	return Result.ok(nextRecord)
 end
 
-function ProvenanceLedgerService:append(record: any, input: any)
+function ProvenanceLedgerService:_prepareAppend(record: any, input: any, options: any?)
 	local identity = recordIdentity(record)
 	if not identity.ok then return identity end
 	local inputValidation = validateAppendInput(input)
@@ -321,13 +361,14 @@ function ProvenanceLedgerService:append(record: any, input: any)
 		if previousOperation.requestFingerprint ~= requestFingerprint then
 			return Result.err(ErrorCodes.CONFLICT, "error.provenance.operation_reused")
 		end
-		return success(previousOperation.outcome, true)
+		return Result.ok({ replayed = true, outcome = copy(previousOperation.outcome) })
 	end
 
 	local state = self._entities[key]
 	if state == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.provenance.entity") end
 	if not historyIdsMatch(identity.value.historyEventIds, state.historyEventIds)
-		or identity.value.ownerUserId ~= state.ownerUserId then
+		or identity.value.ownerUserId ~= state.ownerUserId
+		or immutableRecordFingerprint(record, identity.value.entityType) ~= state.immutableRecordFingerprint then
 		return Result.err(ErrorCodes.CONFLICT, "error.provenance.stale_record")
 	end
 	if #state.events >= self._maxEventsPerEntity then
@@ -343,9 +384,20 @@ function ProvenanceLedgerService:append(record: any, input: any)
 		and input.newOwnerUserId == state.ownerUserId then
 		return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.same_owner")
 	end
+	if input.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.OwnershipTransferred
+		and record.lockedByOperationId ~= nil
+		and record.lockedByOperationId ~= input.operationId then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.operation_lock")
+	end
 
-	local clockOk, clockValue = pcall(self._clock)
-	if not clockOk or not ValueValidator.isNonNegativeInteger(clockValue) then
+	local clockValue = options and options.eventTime or nil
+	if clockValue == nil then
+		local clockOk, resolvedClockValue = pcall(self._clock)
+		if not clockOk or not ValueValidator.isNonNegativeInteger(resolvedClockValue) then
+			return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.provenance.clock")
+		end
+		clockValue = resolvedClockValue
+	elseif not ValueValidator.isNonNegativeInteger(clockValue) then
 		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.provenance.clock")
 	end
 	local previousEvent = state.events[#state.events]
@@ -354,7 +406,7 @@ function ProvenanceLedgerService:append(record: any, input: any)
 	if not eventIdOk or not Id.isUniqueId(eventId, "history") then
 		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.provenance.event_id")
 	end
-	if self._eventsById[eventId] ~= nil then
+	if self._eventsById[eventId] ~= nil or (options and options.reservedEventIds and options.reservedEventIds[eventId]) then
 		return Result.err(ErrorCodes.CONFLICT, "error.provenance.event_id_collision")
 	end
 	local ownerUserIdAfter = if input.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.OwnershipTransferred
@@ -386,26 +438,176 @@ function ProvenanceLedgerService:append(record: any, input: any)
 	table.insert(candidateHistory, event)
 	local chainValidation = ProvenanceEventValidator.validateChain(candidateHistory, state.entityType, state.entityId)
 	if not chainValidation.ok then return chainValidation end
-	local projected = projectRecord(record, event)
+	local projected = projectRecord(record, event, options and options.allowCustodyBundle)
 	if not projected.ok then return projected end
+	if immutableRecordFingerprint(projected.value, identity.value.entityType) ~= state.immutableRecordFingerprint then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.immutable_identity")
+	end
+	return Result.ok({
+		replayed = false,
+		state = state,
+		event = event,
+		record = projected.value,
+		operationKey = operationKey,
+		requestFingerprint = requestFingerprint,
+	})
+end
 
+function ProvenanceLedgerService:_commitPrepared(plan: any)
+	local storedEvent = copy(plan.event)
+	table.insert(plan.state.events, storedEvent)
+	table.insert(plan.state.historyEventIds, plan.event.eventId)
+	plan.state.ownerUserId = plan.event.ownerUserIdAfter
+	self._eventsById[plan.event.eventId] = storedEvent
+	local outcome = { event = plan.event, record = plan.record }
+	self._operations[plan.operationKey] = {
+		requestFingerprint = plan.requestFingerprint,
+		outcome = copy(outcome),
+	}
+	return outcome
+end
+
+function ProvenanceLedgerService:append(record: any, input: any)
+	local prepared = self:_prepareAppend(record, input)
+	if not prepared.ok then return prepared end
+	if prepared.value.replayed then return success(prepared.value.outcome, true) end
+	local plan = prepared.value
 	if self._onAppend then
-		local sinkOk, accepted = pcall(self._onAppend, DeepFreeze.copy(event), DeepFreeze.copy(projected.value))
+		local sinkOk, accepted = pcall(self._onAppend, DeepFreeze.copy(plan.event), DeepFreeze.copy(plan.record))
 		if not sinkOk or accepted == false then
 			return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.event_sink")
 		end
 	end
-	local storedEvent = copy(event)
-	table.insert(state.events, storedEvent)
-	table.insert(state.historyEventIds, event.eventId)
-	state.ownerUserId = ownerUserIdAfter
-	self._eventsById[event.eventId] = storedEvent
-	local outcome = { event = event, record = projected.value }
-	self._operations[operationKey] = {
-		requestFingerprint = requestFingerprint,
-		outcome = copy(outcome),
-	}
+	local outcome = self:_commitPrepared(plan)
 	return success(outcome)
+end
+
+local BUNDLE_KEYS = {
+	operationId = true,
+	actorUserId = true,
+	expectedOwnerUserId = true,
+	newOwnerUserId = true,
+}
+
+function ProvenanceLedgerService:appendOwnershipBundle(vehicleRecord: any, partRecords: any, input: any)
+	if not hasOnlyKeys(input, BUNDLE_KEYS)
+		or not Id.isOperationId(input.operationId)
+		or not positiveUserId(input.actorUserId)
+		or not positiveUserId(input.expectedOwnerUserId)
+		or not positiveUserId(input.newOwnerUserId)
+		or input.newOwnerUserId == input.expectedOwnerUserId
+		or not ValueValidator.isArray(partRecords) then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.bundle_input")
+	end
+	local vehicleIdentity = recordIdentity(vehicleRecord)
+	if not vehicleIdentity.ok then return vehicleIdentity end
+	if vehicleIdentity.value.entityType ~= ProvenanceTypes.EntityTypes.Vehicle then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.bundle_vehicle")
+	end
+	local installedCount = 0
+	for _ in vehicleRecord.installedPartIds do installedCount += 1 end
+	if installedCount ~= #partRecords then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.bundle_completeness")
+	end
+
+	local orderedParts = {}
+	local seenPartIds = {}
+	for _, partRecord in partRecords do
+		local partIdentity = recordIdentity(partRecord)
+		if not partIdentity.ok then return partIdentity end
+		if partIdentity.value.entityType ~= ProvenanceTypes.EntityTypes.Part
+			or seenPartIds[partRecord.uid]
+			or partRecord.location.state ~= PartRecordTypes.LocationStates.Installed
+			or partRecord.location.vehicleId ~= vehicleRecord.uid
+			or vehicleRecord.installedPartIds[partRecord.location.slotDefinitionId] ~= partRecord.uid
+			or partIdentity.value.ownerUserId ~= vehicleIdentity.value.ownerUserId then
+			return Result.err(ErrorCodes.CONFLICT, "error.provenance.bundle_part")
+		end
+		seenPartIds[partRecord.uid] = true
+		table.insert(orderedParts, partRecord)
+	end
+	table.sort(orderedParts, function(first, second) return first.uid < second.uid end)
+	for _, partId in vehicleRecord.installedPartIds do
+		if not seenPartIds[partId] then
+			return Result.err(ErrorCodes.CONFLICT, "error.provenance.bundle_missing_part")
+		end
+	end
+
+	if self._onAppend ~= nil and self._onAppendBatch == nil then
+		return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.batch_sink_required")
+	end
+	local clockOk, clockValue = pcall(self._clock)
+	if not clockOk or not ValueValidator.isNonNegativeInteger(clockValue) then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.provenance.clock")
+	end
+	local records = { vehicleRecord }
+	for _, partRecord in orderedParts do table.insert(records, partRecord) end
+	local plans = {}
+	local reservedEventIds = {}
+	local replayedCount = 0
+	for _, record in records do
+		local prepared = self:_prepareAppend(record, {
+			operationId = input.operationId,
+			eventDefinitionId = ProvenanceTypes.EventDefinitionIds.OwnershipTransferred,
+			actorUserId = input.actorUserId,
+			expectedOwnerUserId = input.expectedOwnerUserId,
+			newOwnerUserId = input.newOwnerUserId,
+		}, {
+			allowCustodyBundle = true,
+			eventTime = clockValue,
+			reservedEventIds = reservedEventIds,
+		})
+		if not prepared.ok then return prepared end
+		if prepared.value.replayed then
+			replayedCount += 1
+		else
+			reservedEventIds[prepared.value.event.eventId] = true
+		end
+		table.insert(plans, prepared.value)
+	end
+	if replayedCount ~= 0 and replayedCount ~= #plans then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.bundle_partial_replay")
+	end
+
+	local outcomes = {}
+	if replayedCount == #plans then
+		for _, plan in plans do table.insert(outcomes, plan.outcome) end
+	else
+		for _, plan in plans do table.insert(outcomes, { event = plan.event, record = plan.record }) end
+	end
+
+	local projectedParts = {}
+	local events = {}
+	local preparedAt = 0
+	for index, outcome in outcomes do
+		table.insert(events, outcome.event)
+		preparedAt = math.max(preparedAt, outcome.event.recordedAt)
+		if index > 1 then table.insert(projectedParts, outcome.record) end
+	end
+	local writeSet = {
+		schemaVersion = CustodyWriteSetTypes.CURRENT_SCHEMA_VERSION,
+		operationId = input.operationId,
+		actorUserId = input.actorUserId,
+		ownerUserIdBefore = input.expectedOwnerUserId,
+		ownerUserIdAfter = input.newOwnerUserId,
+		vehicleId = outcomes[1].record.uid,
+		vehicleRecord = outcomes[1].record,
+		partRecords = projectedParts,
+		events = events,
+		preparedAt = preparedAt,
+	}
+	local writeSetValidation = CustodyWriteSetValidator.validate(writeSet)
+	if not writeSetValidation.ok then return writeSetValidation end
+	if replayedCount == 0 then
+		if self._onAppendBatch then
+			local sinkOk, accepted = pcall(self._onAppendBatch, DeepFreeze.copy(writeSet))
+			if not sinkOk or accepted == false then
+				return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.batch_sink")
+			end
+		end
+		for _, plan in plans do self:_commitPrepared(plan) end
+	end
+	return success(writeSet, replayedCount == #plans)
 end
 
 function ProvenanceLedgerService:getHistory(entityType: string, entityId: string)
