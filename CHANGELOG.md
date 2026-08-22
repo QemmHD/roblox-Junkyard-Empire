@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Merged approved PR #4 / Phase 2 into `main`, reran its 623-check critical gate, and created `codex/phase-3-crane-vertical-slice` from merge commit `1760af7`.
+- Added the player-facing crane recovery vertical slice: industrial terminal, server-derived source intelligence, committed-result reel, skip/reduced-motion handling, controlled gantry delivery, recovery failsafe, and five clearly temporary fictional visual proxy families.
+- Added one runtime-only functional player lot, starter hangar, central salvage landmark, five future-lot shells, grounded Quick Sell and property-upgrade interactions, and an exterior storage expansion that changes both capacity and the physical property.
+- Added an industrial UI token system, responsive terminal/disposition/upgrade surfaces, gamepad selection, touch-safe compact layout, restrained presentation/audio feedback, and an audited temporary Creator Store audio catalog.
+- Added exact Phase 3 remote-intent schemas, rate limits, proximity/state checks, replay-safe Store/Quick Sell/upgrade settlement, and development-memory analytics for the complete recovery presentation loop.
+- Added 133 Phase 3 checks while preserving all 623 prior checks; real Studio now passes 756/756 with zero unexpected warnings/errors and 101/101 filesystem/Studio source parity.
 - Merged approved PR #3 / Master Phase 1 into `main`, then created controlled branch `codex/phase-2-wreck-pools` from merge commit `45a30a5`.
 - Added three server-only recovery source prototypes: Municipal Tow Load, Insurance Recovery, and Collector Recovery, with immutable versioned IDs and distinct cost, trim, condition, completeness, originality, rare-component, damage, history, guarantee, and planning configurations.
 - Added stable weighted selection, uniform/weighted-bucket/bimodal/truncated-normal-like float generation, compatible deterministic part generation, preliminary multidimensional valuation, and explicitly isolated RNG namespaces.

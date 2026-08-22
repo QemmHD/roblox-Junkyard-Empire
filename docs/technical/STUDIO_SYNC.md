@@ -9,10 +9,10 @@ The Git filesystem repository is authoritative for scripts, definitions, schemas
 ```text
 src/shared/* -> ReplicatedStorage/Shared/*
 src/server/* -> ServerScriptService/Server/*
-Future src/client/* -> StarterPlayer/StarterPlayerScripts/Client/* after that tree exists
+src/client/* -> StarterPlayer/StarterPlayerScripts/Client/*
 ```
 
-The checked-in `default.project.json` is non-destructive outside the two script roots: unknown instances are ignored and Workspace is not mapped. Rojo `7.7.0` is pinned by `tools\Install-Rojo.ps1`, including the official release archive SHA-256. The installer writes only to the ignored `.tools/` directory.
+The checked-in `default.project.json` is non-destructive outside the three script roots: unknown instances are ignored and Workspace is not mapped. Rojo `7.7.0` is pinned by `tools\Install-Rojo.ps1`, including the official release archive SHA-256. The installer writes only to the ignored `.tools/` directory.
 
 ## Workflow
 
