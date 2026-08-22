@@ -113,8 +113,9 @@ function CustodyJournalRecoveryTest.run(): number
 		checks += 1
 	end
 
-	check(BuildConfig.BuildVersion == "0.4.4-custody-journal-recovery", "journal recovery build version must be explicit")
-	check(BuildConfig.FeatureFlagVersion == 8 and FeatureFlags.CustodyJournalInfrastructure, "journal recovery infrastructure must be versioned and enabled")
+	check(BuildConfig.BuildVersion == "0.4.4-custody-journal-recovery"
+		or BuildConfig.BuildVersion == "0.4.5-custody-state-hydration", "journal recovery build must remain on an approved descendant")
+	check(BuildConfig.FeatureFlagVersion >= 8 and FeatureFlags.CustodyJournalInfrastructure, "journal recovery infrastructure must remain versioned and enabled")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "journal slice must not enable remotes, real persistence, or economy mutation")
 	check(CustodyJournalConfig.Version == 1
 		and CustodyJournalConfig.MaxEntries == 256

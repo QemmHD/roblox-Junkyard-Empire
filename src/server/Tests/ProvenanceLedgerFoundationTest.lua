@@ -69,7 +69,8 @@ function ProvenanceLedgerFoundationTest.run(): number
 
 	check(BuildConfig.BuildVersion == "0.4.2-provenance-ledger-foundation"
 		or BuildConfig.BuildVersion == "0.4.3-atomic-custody-foundation"
-		or BuildConfig.BuildVersion == "0.4.4-custody-journal-recovery", "provenance build must remain on an approved descendant")
+		or BuildConfig.BuildVersion == "0.4.4-custody-journal-recovery"
+		or BuildConfig.BuildVersion == "0.4.5-custody-state-hydration", "provenance build must remain on an approved descendant")
 	check(BuildConfig.FeatureFlagVersion >= 6 and FeatureFlags.ProvenanceInfrastructure, "provenance infrastructure must remain versioned and enabled")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "remotes, persistence, and economy mutations must remain disabled")
 	check(ProvenanceConfig.Version == 1 and ProvenanceConfig.MaxEventsPerEntity == 64, "provenance bounds must be configured")

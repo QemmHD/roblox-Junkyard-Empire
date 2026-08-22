@@ -9,13 +9,15 @@ export type TransactionRequest = {
 	payload: {[string]: any},
 }
 
+export type TransactionStatus = "Pending" | "Committed" | "Rejected" | "Failed"
+
 export type TransactionRecord = {
 	schemaVersion: number,
 	operationId: string,
 	transactionDefinitionId: string,
 	intentDefinitionId: string,
 	actorUserId: number,
-	status: string,
+	status: TransactionStatus,
 	requestFingerprint: string,
 	startedAt: number,
 	completedAt: number?,

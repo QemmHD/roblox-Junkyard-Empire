@@ -8,8 +8,44 @@ local ValueValidator = require(script.Parent.ValueValidator)
 
 local TransactionValidator = {}
 
+local REQUEST_KEYS = {
+	operationId = true,
+	transactionDefinitionId = true,
+	intentDefinitionId = true,
+	actorUserId = true,
+	createdAt = true,
+	payload = true,
+}
+
+local RECORD_KEYS = {
+	schemaVersion = true,
+	operationId = true,
+	transactionDefinitionId = true,
+	intentDefinitionId = true,
+	actorUserId = true,
+	status = true,
+	requestFingerprint = true,
+	startedAt = true,
+	completedAt = true,
+	resultCode = true,
+	relatedVehicleId = true,
+	relatedPartId = true,
+	currencyDefinitionId = true,
+	delta = true,
+	balanceBefore = true,
+	balanceAfter = true,
+}
+
+local function hasOnlyKeys(value: any, allowed: {[string]: boolean}): boolean
+	if type(value) ~= "table" then return false end
+	for key in value do
+		if type(key) ~= "string" or not allowed[key] then return false end
+	end
+	return true
+end
+
 function TransactionValidator.validateRequest(request: any)
-	if type(request) ~= "table" or not Id.isOperationId(request.operationId)
+	if not hasOnlyKeys(request, REQUEST_KEYS) or not Id.isOperationId(request.operationId)
 		or not Id.isDefinitionId(request.transactionDefinitionId)
 		or not Id.isDefinitionId(request.intentDefinitionId)
 		or not ValueValidator.isNonNegativeInteger(request.actorUserId) or request.actorUserId <= 0
@@ -21,7 +57,7 @@ function TransactionValidator.validateRequest(request: any)
 end
 
 function TransactionValidator.validateRecord(record: any)
-	if type(record) ~= "table" or record.schemaVersion ~= TransactionTypes.CURRENT_SCHEMA_VERSION
+	if not hasOnlyKeys(record, RECORD_KEYS) or record.schemaVersion ~= TransactionTypes.CURRENT_SCHEMA_VERSION
 		or not Id.isOperationId(record.operationId)
 		or not Id.isDefinitionId(record.transactionDefinitionId)
 		or not Id.isDefinitionId(record.intentDefinitionId)
