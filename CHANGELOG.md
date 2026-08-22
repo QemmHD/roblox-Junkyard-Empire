@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Created the private GitHub remote and established `main` plus the Phase 0 feature branch from the existing history.
+- Recorded owner approval of the Product Lock and Phase 0 technical contracts.
+- Added a pinned, non-destructive Rojo source mapping with deterministic build/sourcemap verification and a live Studio sentinel.
+- Completed the bounded v1 analytics dictionary for the first acquisition loop while leaving external dispatch disabled.
 - Added canonical PlayerProfile, VehicleRecord, and PartRecord contracts with defaults and validation.
 - Added stable definition/instance ID conventions and validators.
 - Added replay-safe server transaction, remote-intent security, analytics dispatch, and structured logging contracts.

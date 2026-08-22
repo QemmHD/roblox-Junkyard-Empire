@@ -4,9 +4,34 @@ local AnalyticsConfig = require(script.Parent.Parent.Config.AnalyticsConfig)
 local ErrorCodes = require(script.Parent.Parent.Util.ErrorCodes)
 local Id = require(script.Parent.Parent.Util.Id)
 local Result = require(script.Parent.Parent.Util.Result)
+local VehicleTypes = require(script.Parent.Parent.Types.VehicleTypes)
 local ValueValidator = require(script.Parent.ValueValidator)
 
 local AnalyticsEventValidator = {}
+
+local function validateProperty(rule: string, value: any): boolean
+	local optional = string.sub(rule, -1) == "?"
+	local baseRule = optional and string.sub(rule, 1, -2) or rule
+	if value == nil then
+		return optional
+	end
+	if baseRule == "boolean" then
+		return type(value) == "boolean"
+	elseif baseRule == "definition_id" then
+		return Id.isDefinitionId(value)
+	elseif baseRule == "vehicle_id" then
+		return Id.isUniqueId(value, "veh")
+	elseif baseRule == "operation_id" then
+		return Id.isOperationId(value)
+	elseif baseRule == "vehicle_state" then
+		return VehicleTypes.isValidState(value)
+	elseif baseRule == "non_negative_integer" then
+		return ValueValidator.isNonNegativeInteger(value)
+	elseif baseRule == "non_negative_number" then
+		return ValueValidator.isFiniteNumber(value) and value >= 0
+	end
+	return false
+end
 
 function AnalyticsEventValidator.validate(event: any)
 	if type(event) ~= "table"
@@ -27,16 +52,27 @@ function AnalyticsEventValidator.validate(event: any)
 	if event.version ~= expectedVersion then
 		return Result.err(ErrorCodes.UNKNOWN_EVENT_VERSION, "error.analytics.version")
 	end
+	local propertySchema = AnalyticsConfig.PropertySchemas[event.name]
+	if propertySchema == nil then
+		return Result.err(ErrorCodes.NOT_FOUND, "error.analytics.schema_missing")
+	end
 
 	local propertyCount = 0
 	for propertyName, value in event.properties do
 		propertyCount += 1
 		if propertyCount > AnalyticsConfig.MaxProperties
 			or not Id.isDefinitionId(propertyName)
+			or propertySchema[propertyName] == nil
+			or not validateProperty(propertySchema[propertyName], value)
 			or type(value) == "table"
 			or not ValueValidator.isSafeData(value)
 			or (type(value) == "string" and #value > AnalyticsConfig.MaxStringLength) then
 			return Result.err(ErrorCodes.VALIDATION_FAILED, "error.analytics.properties")
+		end
+	end
+	for propertyName, rule in propertySchema do
+		if string.sub(rule, -1) ~= "?" and event.properties[propertyName] == nil then
+			return Result.err(ErrorCodes.VALIDATION_FAILED, "error.analytics.property_required")
 		end
 	end
 
@@ -44,4 +80,3 @@ function AnalyticsEventValidator.validate(event: any)
 end
 
 return table.freeze(AnalyticsEventValidator)
-

@@ -1,5 +1,7 @@
 # Canonical Data Contracts
 
+Status: **Owner approved as the Phase 0 baseline on August 22, 2026.** PlayerProfile, VehicleRecord, PartRecord, transaction, remote-security, analytics, and persistence changes must be deliberate, versioned, tested, and documented.
+
 ## PlayerProfile
 
 `PlayerProfile` is a server-owned account aggregate, not a container for every domain record. It stores identity, schema/timestamps, currency balances, progression/property state, settings, entitlements, and references to vehicle and part records.

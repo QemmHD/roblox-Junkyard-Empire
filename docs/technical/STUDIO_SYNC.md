@@ -2,27 +2,35 @@
 
 ## Authority
 
-The Git filesystem repository is the authoritative source for scripts, definitions, schemas, tests, and documentation. Studio remains authoritative for place layout, Studio-only properties, and approved asset instances until those surfaces have an explicit export workflow.
+The Git filesystem repository is authoritative for scripts, definitions, schemas, tests, and documentation. Studio remains authoritative for place layout, Studio-only properties, and approved asset instances until those surfaces have an explicit export workflow.
 
-## Recommended workflow
-
-1. Start from a clean reviewed Git branch.
-2. Edit files under `src/` and run static/deterministic checks.
-3. Synchronize only the mapped script tree into the development place using Roblox Script Sync or another owner-approved deterministic mapping.
-4. Review the Studio hierarchy and script diff before Play.
-5. Run server/client playtests and inspect Output.
-6. Commit filesystem source and release evidence together.
-7. Promote the exact reviewed commit to staging; never copy untracked Studio code directly to production.
-
-## Proposed mapping
+## Configured deterministic mapping
 
 ```text
 src/shared/* -> ReplicatedStorage/Shared/*
 src/server/* -> ServerScriptService/Server/*
-src/client/* -> StarterPlayer/StarterPlayerScripts/Client/*
+Future src/client/* -> StarterPlayer/StarterPlayerScripts/Client/* after that tree exists
 ```
+
+The checked-in `default.project.json` is non-destructive outside the two script roots: unknown instances are ignored and Workspace is not mapped. Rojo `7.7.0` is pinned by `tools\Install-Rojo.ps1`, including the official release archive SHA-256. The installer writes only to the ignored `.tools/` directory.
+
+## Workflow
+
+1. Start from a clean reviewed Git feature branch.
+2. Edit files under `src/` and run static/deterministic checks.
+3. Run `tools\Test-StudioSync.ps1` to build the project and sourcemap.
+4. Serve `default.project.json` with the pinned Rojo executable and connect the Rojo Studio plugin to `127.0.0.1`, or use bounded AI-assisted Studio edits for the exact mapped files.
+5. Review the Studio hierarchy and changed script sources before Play.
+6. Run the real server playtest and inspect Output for unexpected errors or warnings.
+7. Commit filesystem source and release evidence together.
+8. Promote only the exact reviewed commit to staging; never copy untracked Studio code directly to production.
+
+## Harmless controlled test
+
+`Shared.Config.SourceSyncSentinel` contains a mapping version and inert marker. The foundation suite requires that exact filesystem value in the active Studio tree. A successful Rojo build/sourcemap plus a real Studio server test proves both the deterministic mapping and live source transfer without changing gameplay, layout, persistence, or commerce.
+
+Studio-authored script edits must be copied back to the mapped filesystem file and reviewed before the next sync. Unaccounted Studio script changes are never promoted.
 
 ## Current limitation
 
-No persistent Script Sync/Rojo project configuration is installed. This slice mirrors source through bounded MCP edits after filesystem changes and verifies hierarchy/runtime afterward. Do not enable a bidirectional or destructive sync until the mapping and ownership workflow are explicitly approved and the place is backed up.
-
+A persistent live Rojo session requires the Studio plugin to be installed and loaded in the owner's Studio session. Bounded MCP mirroring remains acceptable for AI edits when changed sources are reviewed and the same sentinel/runtime gate is rerun. Bidirectional or destructive blind synchronization is prohibited.

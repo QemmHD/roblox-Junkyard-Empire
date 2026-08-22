@@ -2,7 +2,7 @@
 
 local BuildConfig = {
 	Environment = "Development",
-	BuildVersion = "0.0.2-foundation-contracts",
+	BuildVersion = "0.0.3-phase-0-gate",
 	ContentVersion = 1,
 	SchemaVersion = 1,
 	FeatureFlagVersion = 1,
