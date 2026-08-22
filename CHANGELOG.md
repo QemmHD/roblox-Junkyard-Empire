@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added authoritative transaction hydration and evidence-gated custody reconciliation for fresh server-domain state, including read-only journal/fingerprint preflight, exact terminal replay, strict service binding, and a dedicated recoverable completion-failure code.
+- Added 97 hydration/reconciliation checks covering Pending/Failed crash windows, journal acknowledgement and final-record sink outages, mismatched fingerprints, closed transaction shapes, reversible sink writes, protected clocks, immutable transaction progression, and permanent-float preservation; the complete Studio gate now passes 1,121/1,121.
 - Added a bounded schema-v1 memory custody journal with exact write-set staging, authenticated commit acknowledgement, immutable pending indexes, and recovery of unapplied or already-applied atomic vehicle/part bundles.
 - Added 82 recovery checks covering pending and committed hydration, acknowledgement outage, exact replay, partial/conflicted lineage, non-starving batch recovery, capacity, duplicate event IDs, malformed entries, and journal authentication; the complete Studio gate now passes 1,024/1,024.
 - Added atomic server custody transfer for a vehicle and its exact installed-part bundle through the existing transaction boundary, with exact replay, owner authorization, configured vehicle states, operation locks, and frozen batch settlement outputs.

@@ -10,6 +10,8 @@ The `0.4.3-atomic-custody-foundation` branch also creates no remote. `CustodyTra
 
 The `0.4.4-custody-journal-recovery` branch also creates no remote. Journal staging, acknowledgement, and recovery are server-internal. Recovery accepts only a validated operation ID, loads the authoritative journal entry, authenticates its complete write set, and preflights every entity before applying anything. A client cannot submit or acknowledge a journal payload.
 
+The `0.4.5-custody-state-hydration` branch also creates no remote. Transaction hydration, journal preview, fingerprint preflight, recovery evidence, and status reconciliation are server-startup/domain operations. A client cannot supply a transaction record/outcome, recovery write set, reconciliation policy, owner transition, or part membership.
+
 ## Intent model
 
 Clients request intent; servers decide outcomes.
