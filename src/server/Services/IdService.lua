@@ -46,6 +46,10 @@ function IdService.newOperationId(): string
 	return IdService.newUniqueId("op")
 end
 
+function IdService.newHistoryEventId(): string
+	return IdService.newUniqueId("history")
+end
+
 function IdService.newSessionId(): string
 	return IdService.newUniqueId("session")
 end
