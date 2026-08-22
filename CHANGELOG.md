@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added build `0.5.1-phase-3-interface-model-polish` on a branch stacked over draft PR #5: server-derived presentation models, richer industrial hierarchy, restrained interaction states, responsive HUD/terminal/disposition layouts, and five reusable 3D `ViewportFrame` wreck families replacing flat UI silhouettes.
+- Added supplier segment/tone metadata to the bounded server view, aggregate Rare+ and risk communication, clear recovery/disposition CTA states, condition-aware 3D previews, closer terminal-facing spawn onboarding, and input-specific focus behavior without adding a remote, trusted client value, live persistence, commerce, or production publish.
+- Added 20 Phase 3 interface/model checks. Real Studio now passes 776/776 with zero project warnings/errors; desktop, iPhone 17 Pro landscape, and low-end Galaxy A06 landscape layouts were visually exercised, and Device Simulator was returned to its default viewport.
 - Merged approved PR #4 / Phase 2 into `main`, reran its 623-check critical gate, and created `codex/phase-3-crane-vertical-slice` from merge commit `1760af7`.
 - Added the player-facing crane recovery vertical slice: industrial terminal, server-derived source intelligence, committed-result reel, skip/reduced-motion handling, controlled gantry delivery, recovery failsafe, and five clearly temporary fictional visual proxy families.
 - Added one runtime-only functional player lot, starter hangar, central salvage landmark, five future-lot shells, grounded Quick Sell and property-upgrade interactions, and an exterior storage expansion that changes both capacity and the physical property.

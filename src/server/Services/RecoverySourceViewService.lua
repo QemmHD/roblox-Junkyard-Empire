@@ -67,6 +67,8 @@ function RecoverySourceViewService.describe(pool: any, guaranteeState: any, acce
 		poolId = pool.poolId,
 		displayName = presentation.displayName,
 		shortName = presentation.shortName,
+		segment = presentation.segment,
+		tone = presentation.tone,
 		character = presentation.character,
 		detail = presentation.detail,
 		baseCost = pool.baseCost,

@@ -4,11 +4,14 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local InterfaceTokens = require(Shared.Config.InterfaceTokens)
 local PhaseThreeConfig = require(Shared.Config.PhaseThreeConfig)
+local RecoveryInterfaceModel = require(Shared.Presentation.RecoveryInterfaceModel)
+local VehicleViewportRenderer = require(script.Parent.Parent.UI.VehicleViewportRenderer)
 
 local Colors = InterfaceTokens.Colors
 local Fonts = InterfaceTokens.Fonts
@@ -16,25 +19,8 @@ local Fonts = InterfaceTokens.Fonts
 local RecoveryUIController = {}
 RecoveryUIController.__index = RecoveryUIController
 
-local function comma(value: number): string
-	local text = tostring(math.floor(value + 0.5))
-	repeat
-		local replaced
-		text, replaced = string.gsub(text, "^(-?%d+)(%d%d%d)", "%1,%2")
-	until replaced == 0
-	return text
-end
-
-local function money(value: number): string
-	return "$" .. comma(value)
-end
-
-local function humanize(value: string): string
-	local text = string.gsub(value, "_", " ")
-	text = string.gsub(text, "ironclad mule ", "")
-	text = string.gsub(text, " trim$", "")
-	return string.upper(text)
-end
+local money = RecoveryInterfaceModel.money
+local humanize = RecoveryInterfaceModel.humanize
 
 local function frame(parent: Instance, name: string, color: Color3, transparency: number?): Frame
 	local item = Instance.new("Frame")
@@ -57,6 +43,14 @@ local function stroke(parent: GuiObject, color: Color3?, thickness: number?, tra
 	item.Color = color or Colors.SteelDark
 	item.Thickness = thickness or 1
 	item.Transparency = transparency or 0
+	item.Parent = parent
+	return item
+end
+
+local function gradient(parent: GuiObject, startColor: Color3, endColor: Color3, rotation: number?): UIGradient
+	local item = Instance.new("UIGradient")
+	item.Color = ColorSequence.new(startColor, endColor)
+	item.Rotation = rotation or 90
 	item.Parent = parent
 	return item
 end
@@ -91,19 +85,36 @@ local function button(parent: Instance, name: string, textValue: string, color: 
 	item.Active = true
 	item.Parent = parent
 	corner(item, InterfaceTokens.Radii.Small)
-	stroke(item, Colors.Steel, 1, 0.42)
+	local border = stroke(item, Colors.Steel, 1, 0.42)
+	local scale = Instance.new("UIScale")
+	scale.Parent = item
+	local function setHover(hovered: boolean)
+		if not item.Active then return end
+		local restColor = if item:GetAttribute("SelectedSource") == true
+			then Color3.fromRGB(65, 49, 40)
+			else color
+		item.BackgroundColor3 = if hovered then restColor:Lerp(Colors.OrangeBright, 0.18) else restColor
+		border.Color = if hovered then Colors.Focus else Colors.Steel
+		border.Transparency = if hovered then 0.08 else 0.42
+	end
 	item.SelectionGained:Connect(function()
-		if item.Active then item.BackgroundColor3 = Colors.Orange end
+		setHover(true)
 	end)
 	item.SelectionLost:Connect(function()
-		if item:GetAttribute("SelectedSource") ~= true and item.Active then item.BackgroundColor3 = color end
+		scale.Scale = 1
+		if item:GetAttribute("SelectedSource") ~= true then setHover(false) end
 	end)
 	item.MouseEnter:Connect(function()
-		if item.Active then item.BackgroundColor3 = Colors.Orange end
+		setHover(true)
 	end)
 	item.MouseLeave:Connect(function()
-		if item:GetAttribute("SelectedSource") ~= true and item.Active then item.BackgroundColor3 = color end
+		scale.Scale = 1
+		if item:GetAttribute("SelectedSource") ~= true then setHover(false) end
 	end)
+	item.MouseButton1Down:Connect(function()
+		if item.Active then scale.Scale = 0.975 end
+	end)
+	item.MouseButton1Up:Connect(function() scale.Scale = 1 end)
 	return item
 end
 
@@ -113,40 +124,21 @@ local function separator(parent: Instance, position: UDim2, size: UDim2)
 	item.Size = size
 end
 
-local function createSilhouette(parent: Instance, bodyStyle: string, accent: Color3)
-	local holder = frame(parent, "VehicleSilhouette", Colors.Black, 1)
-	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = UDim2.fromScale(0.5, 0.46)
-	holder.Size = UDim2.fromOffset(118, 52)
-	local lower = frame(holder, "Lower", accent, 0.04)
-	lower.Position = UDim2.fromOffset(7, 23)
-	lower.Size = UDim2.fromOffset(104, 19)
-	corner(lower, 2)
-	local cabin = frame(holder, "Cabin", accent, 0.04)
-	if bodyStyle == "compact_hatch" then
-		cabin.Position = UDim2.fromOffset(38, 5)
-		cabin.Size = UDim2.fromOffset(61, 22)
-	elseif bodyStyle == "sedan" then
-		cabin.Position = UDim2.fromOffset(39, 6)
-		cabin.Size = UDim2.fromOffset(52, 21)
-	elseif bodyStyle == "muscle_coupe" then
-		cabin.Position = UDim2.fromOffset(53, 8)
-		cabin.Size = UDim2.fromOffset(39, 19)
-	elseif bodyStyle == "pickup" then
-		cabin.Position = UDim2.fromOffset(30, 5)
-		cabin.Size = UDim2.fromOffset(38, 22)
-	else
-		cabin.Position = UDim2.fromOffset(48, 11)
-		cabin.Size = UDim2.fromOffset(42, 16)
-	end
-	corner(cabin, 3)
-	for _, x in { 24, 88 } do
-		local wheel = frame(holder, "Wheel", Colors.Black, 0)
-		wheel.Position = UDim2.fromOffset(x, 34)
-		wheel.Size = UDim2.fromOffset(18, 18)
-		corner(wheel, 9)
-		stroke(wheel, Colors.Steel, 2, 0.1)
-	end
+local function toneColor(tone: string): Color3
+	if tone == "positive" then return Colors.PositiveBright end
+	if tone == "warning" then return Colors.Warning end
+	if tone == "negative" then return Colors.Negative end
+	return Colors.TechnicalBright
+end
+
+local function inputHint(): string
+	if UserInputService.TouchEnabled then return "TAP TO SELECT" end
+	if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled then return "A SELECT  ·  B CLOSE" end
+	return "CLICK TO SELECT  ·  ESC CLOSE"
+end
+
+local function usesFocusSelection(): boolean
+	return not UserInputService.TouchEnabled
 end
 
 function RecoveryUIController.new(audioController: any)
@@ -157,6 +149,7 @@ function RecoveryUIController.new(audioController: any)
 	self._selectedPoolId = "municipal_tow_load"
 	self._sourceButtons = {}
 	self._sourceById = {}
+	self._sourceCardRefs = {}
 	self._reelGeneration = 0
 	self._recoveryActive = false
 	self:_build()
@@ -182,103 +175,138 @@ function RecoveryUIController:_build()
 	self._gui = gui
 
 	local objective = frame(gui, "Objective", Colors.Panel, 0.08)
-	objective.Position = UDim2.fromOffset(16, 16)
-	objective.Size = UDim2.fromOffset(390, 62)
-	corner(objective, 5)
+	objective.Position = UDim2.fromOffset(20, InterfaceTokens.Layout.TopHudOffset)
+	objective.Size = UDim2.fromOffset(430, 74)
+	corner(objective, InterfaceTokens.Radii.Medium)
 	stroke(objective, Colors.SteelDark, 1, 0.2)
+	gradient(objective, Colors.PanelRaised, Colors.Panel, 0)
 	local objectiveStripe = frame(objective, "Stripe", Colors.Orange, 0)
-	objectiveStripe.Size = UDim2.new(0, 6, 1, 0)
-	local objectiveEyebrow = label(objective, "Eyebrow", "YARD ORDER // 01", 10, Colors.Orange, Fonts.Technical)
-	objectiveEyebrow.Position = UDim2.fromOffset(18, 7)
-	objectiveEyebrow.Size = UDim2.new(1, -28, 0, 16)
-	local objectiveText = label(objective, "Text", "Approach the crane recovery terminal.", 14, Colors.Paper, Fonts.Heading)
-	objectiveText.Position = UDim2.fromOffset(18, 24)
-	objectiveText.Size = UDim2.new(1, -28, 0, 30)
+	objectiveStripe.Size = UDim2.new(0, 7, 1, 0)
+	local objectiveEyebrow = label(objective, "Eyebrow", "CURRENT YARD ORDER", 11, Colors.OrangeBright, Fonts.Technical)
+	objectiveEyebrow.Position = UDim2.fromOffset(21, 8)
+	objectiveEyebrow.Size = UDim2.new(1, -34, 0, 18)
+	local objectiveText = label(objective, "Text", "Approach the crane recovery terminal.", 16, Colors.Paper, Fonts.Heading)
+	objectiveText.Position = UDim2.fromOffset(21, 27)
+	objectiveText.Size = UDim2.new(1, -34, 0, 38)
 	self._objective = objectiveText
+	self._objectivePanel = objective
 
 	local hud = frame(gui, "YardStatus", Colors.Panel, 0.08)
-	hud.AnchorPoint = Vector2.new(1, 0)
-	hud.Position = UDim2.new(1, -16, 0, 16)
-	hud.Size = UDim2.fromOffset(310, 62)
-	corner(hud, 5)
+	hud.AnchorPoint = Vector2.new(0.5, 0)
+	hud.Position = UDim2.new(0.5, 0, 0, InterfaceTokens.Layout.TopHudOffset)
+	hud.Size = UDim2.fromOffset(350, 66)
+	corner(hud, InterfaceTokens.Radii.Medium)
 	stroke(hud, Colors.SteelDark, 1, 0.2)
-	local cash = label(hud, "Cash", "CASH  $0", 16, Colors.Paper, Fonts.Technical)
-	cash.Position = UDim2.fromOffset(14, 7)
-	cash.Size = UDim2.new(1, -28, 0, 24)
-	local storage = label(hud, "Storage", "STORAGE  0 / 1", 12, Colors.Muted, Fonts.Technical)
-	storage.Position = UDim2.fromOffset(14, 32)
-	storage.Size = UDim2.new(1, -28, 0, 22)
+	gradient(hud, Colors.PanelRaised, Colors.Panel, 0)
+	local cashCaption = label(hud, "CashCaption", "AVAILABLE CASH", 10, Colors.Subtle, Fonts.Technical)
+	cashCaption.Position = UDim2.fromOffset(18, 7)
+	cashCaption.Size = UDim2.new(0.5, -28, 0, 17)
+	local cash = label(hud, "Cash", "$0", 20, Colors.Paper, Fonts.Technical)
+	cash.Position = UDim2.fromOffset(18, 24)
+	cash.Size = UDim2.new(0.5, -28, 0, 32)
+	local divider = frame(hud, "Divider", Colors.Line, 0.15)
+	divider.Position = UDim2.new(0.5, 0, 0, 9)
+	divider.Size = UDim2.new(0, 1, 1, -18)
+	local storageCaption = label(hud, "StorageCaption", "PROJECT BAYS", 10, Colors.Subtle, Fonts.Technical)
+	storageCaption.Position = UDim2.new(0.5, 18, 0, 7)
+	storageCaption.Size = UDim2.new(0.5, -30, 0, 17)
+	local storage = label(hud, "Storage", "0 / 1", 20, Colors.Paper, Fonts.Technical)
+	storage.Position = UDim2.new(0.5, 18, 0, 24)
+	storage.Size = UDim2.new(0.5, -30, 0, 32)
 	self._hudCash = cash
 	self._hudStorage = storage
+	self._hudPanel = hud
 
-	local modal = frame(gui, "TerminalModal", Colors.Black, 0.28)
+	local modal = frame(gui, "TerminalModal", Colors.Scrim, 0.18)
 	modal.Size = UDim2.fromScale(1, 1)
 	modal.Visible = false
 	self._modal = modal
-	local panel = frame(modal, "IndustrialTerminalPanel", Colors.Canvas, 0.02)
+	local panel = frame(modal, "IndustrialTerminalPanel", Colors.Canvas, 0)
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(1120, 680)
-	corner(panel, 7)
-	stroke(panel, Colors.Steel, 2, 0.18)
+	panel.Size = UDim2.fromOffset(InterfaceTokens.Layout.MaximumPanelWidth, InterfaceTokens.Layout.MaximumPanelHeight)
+	corner(panel, InterfaceTokens.Radii.Large)
+	stroke(panel, Colors.Steel, 2, 0.08)
+	gradient(panel, Colors.Canvas, Color3.fromRGB(12, 14, 15), 90)
 	self._panel = panel
 
 	local header = frame(panel, "Header", Colors.PanelRaised, 0)
 	header.Position = UDim2.fromOffset(2, 2)
-	header.Size = UDim2.new(1, -4, 0, 66)
+	header.Size = UDim2.new(1, -4, 0, 76)
 	local headerStripe = frame(header, "Stripe", Colors.Orange, 0)
 	headerStripe.Size = UDim2.new(0, 8, 1, 0)
-	local title = label(header, "Title", "JUNKYARD CRANE RECOVERY NETWORK", 20, Colors.Paper, Fonts.Heading)
-	title.Position = UDim2.fromOffset(24, 7)
-	title.Size = UDim2.new(1, -94, 0, 28)
-	local headerStatus = label(header, "Status", "SERVER LINK // READY", 11, Colors.Technical, Fonts.Technical)
-	headerStatus.Position = UDim2.fromOffset(24, 36)
-	headerStatus.Size = UDim2.new(1, -94, 0, 20)
+	local title = label(header, "Title", "CRANE RECOVERY TERMINAL", 23, Colors.Paper, Fonts.Heading)
+	title.Position = UDim2.fromOffset(26, 8)
+	title.Size = UDim2.new(1, -250, 0, 31)
+	local headerStatus = label(header, "Status", "SECURE LINK  ·  READY", 12, Colors.TechnicalBright, Fonts.Technical)
+	headerStatus.Position = UDim2.fromOffset(26, 42)
+	headerStatus.Size = UDim2.new(1, -250, 0, 22)
 	self._headerStatus = headerStatus
+	local headerHint = label(header, "InputHint", inputHint(), 10, Colors.Subtle, Fonts.Technical)
+	headerHint.AnchorPoint = Vector2.new(1, 0.5)
+	headerHint.Position = UDim2.new(1, -92, 0.5, 0)
+	headerHint.Size = UDim2.fromOffset(150, 30)
+	headerHint.TextXAlignment = Enum.TextXAlignment.Right
 	local close = button(header, "Close", "CLOSE", Colors.SteelDark)
 	close.AnchorPoint = Vector2.new(1, 0.5)
 	close.Position = UDim2.new(1, -10, 0.5, 0)
-	close.Size = UDim2.fromOffset(64, 42)
-	close.TextSize = 11
+	close.Size = UDim2.fromOffset(70, 48)
+	close.TextSize = 12
 	close.Activated:Connect(function()
-		self._modal.Visible = false
-		if self._callbacks.onClose then self._callbacks.onClose(self._recoveryActive) end
+		self:closeTerminal()
 	end)
 
 	local body = Instance.new("ScrollingFrame")
 	body.Name = "TerminalBody"
 	body.BackgroundTransparency = 1
 	body.BorderSizePixel = 0
-	body.Position = UDim2.fromOffset(12, 78)
-	body.Size = UDim2.new(1, -24, 1, -184)
+	body.Position = UDim2.fromOffset(14, 90)
+	body.Size = UDim2.new(1, -28, 1, -206)
 	body.CanvasSize = UDim2.new()
-	body.ScrollBarThickness = 5
+	body.ScrollBarThickness = 6
 	body.ScrollBarImageColor3 = Colors.Steel
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
 	body.Parent = panel
 	self._body = body
 
 	local sourceColumn = frame(body, "SourceColumn", Colors.Panel, 0)
-	corner(sourceColumn, 4)
+	corner(sourceColumn, InterfaceTokens.Radii.Medium)
 	stroke(sourceColumn, Colors.SteelDark, 1, 0.18)
-	local sourceHeading = label(sourceColumn, "Heading", "RECOVERY SOURCE", 12, Colors.Orange, Fonts.Technical)
-	sourceHeading.Position = UDim2.fromOffset(12, 8)
-	sourceHeading.Size = UDim2.new(1, -24, 0, 24)
-	separator(sourceColumn, UDim2.fromOffset(12, 36), UDim2.new(1, -24, 0, 1))
+	local sourceHeading = label(sourceColumn, "Heading", "01  CHOOSE A SUPPLIER", 12, Colors.OrangeBright, Fonts.Technical)
+	sourceHeading.Position = UDim2.fromOffset(14, 10)
+	sourceHeading.Size = UDim2.new(1, -28, 0, 24)
+	separator(sourceColumn, UDim2.fromOffset(14, 39), UDim2.new(1, -28, 0, 1))
 	self._sourceColumn = sourceColumn
 
 	local reelColumn = frame(body, "ReelColumn", Colors.Panel, 0)
-	corner(reelColumn, 4)
+	corner(reelColumn, InterfaceTokens.Radii.Medium)
 	stroke(reelColumn, Colors.SteelDark, 1, 0.18)
-	local reelHeading = label(reelColumn, "Heading", "PRESENTATION REEL // COSMETIC CANDIDATES", 11, Colors.Technical, Fonts.Technical)
-	reelHeading.Position = UDim2.fromOffset(12, 8)
-	reelHeading.Size = UDim2.new(1, -24, 0, 24)
+	local reelHeading = label(reelColumn, "Heading", "02  INCOMING RECOVERY", 12, Colors.TechnicalBright, Fonts.Technical)
+	reelHeading.Position = UDim2.fromOffset(14, 10)
+	reelHeading.Size = UDim2.new(1, -28, 0, 24)
 	local reelViewport = frame(reelColumn, "Viewport", Colors.Black, 0.06)
 	reelViewport.ClipsDescendants = true
-	reelViewport.Position = UDim2.fromOffset(12, 42)
-	reelViewport.Size = UDim2.new(1, -24, 1, -132)
-	corner(reelViewport, 3)
+	reelViewport.Position = UDim2.fromOffset(14, 44)
+	reelViewport.Size = UDim2.new(1, -28, 1, -140)
+	corner(reelViewport, InterfaceTokens.Radii.Medium)
 	stroke(reelViewport, Colors.SteelDark, 1, 0.35)
+	local idlePreview = Instance.new("ViewportFrame")
+	idlePreview.Name = "IdleVehiclePreview"
+	idlePreview.BackgroundTransparency = 1
+	idlePreview.Size = UDim2.fromScale(1, 1)
+	idlePreview.ZIndex = 2
+	idlePreview.Parent = reelViewport
+	VehicleViewportRenderer.render(idlePreview, PhaseThreeConfig.VisualFamilies[4], nil)
+	local idleScrim = frame(idlePreview, "UnknownScrim", Colors.Black, 0.5)
+	idleScrim.Size = UDim2.fromScale(1, 1)
+	idleScrim.ZIndex = 4
+	local idleLabel = label(idlePreview, "UnknownLabel", "OUTCOME HIDDEN UNTIL SERVER COMMIT", 12, Colors.Paper, Fonts.Technical)
+	idleLabel.AnchorPoint = Vector2.new(0.5, 1)
+	idleLabel.Position = UDim2.new(0.5, 0, 1, -16)
+	idleLabel.Size = UDim2.new(1, -28, 0, 30)
+	idleLabel.TextXAlignment = Enum.TextXAlignment.Center
+	idleLabel.ZIndex = 5
+	self._idlePreview = idlePreview
 	local centerLine = frame(reelViewport, "TargetLine", Colors.Orange, 0)
 	centerLine.AnchorPoint = Vector2.new(0.5, 0)
 	centerLine.Position = UDim2.fromScale(0.5, 0)
@@ -287,17 +315,18 @@ function RecoveryUIController:_build()
 	local track = frame(reelViewport, "Track", Colors.Black, 1)
 	track.Position = UDim2.fromOffset(0, 8)
 	track.Size = UDim2.new(0, 1, 1, -16)
+	track.ZIndex = 6
 	self._reelViewport = reelViewport
 	self._reelTrack = track
 	local reelStatus = label(reelColumn, "ReelStatus", "SELECT A SOURCE TO REVIEW REAL ODDS.", 12, Colors.Muted, Fonts.Technical)
-	reelStatus.Position = UDim2.new(0, 12, 1, -82)
-	reelStatus.Size = UDim2.new(1, -24, 0, 34)
+	reelStatus.Position = UDim2.new(0, 14, 1, -88)
+	reelStatus.Size = UDim2.new(1, -28, 0, 40)
 	reelStatus.TextXAlignment = Enum.TextXAlignment.Center
 	self._reelStatus = reelStatus
 	local skip = button(reelColumn, "SkipReveal", "SKIP REVEAL", Colors.SteelDark)
 	skip.AnchorPoint = Vector2.new(0.5, 1)
-	skip.Position = UDim2.new(0.5, 0, 1, -10)
-	skip.Size = UDim2.fromOffset(172, 42)
+	skip.Position = UDim2.new(0.5, 0, 1, -11)
+	skip.Size = UDim2.fromOffset(184, 48)
 	skip.Visible = false
 	skip.Activated:Connect(function()
 		if self._callbacks.onSkip then self._callbacks.onSkip() end
@@ -307,29 +336,29 @@ function RecoveryUIController:_build()
 	self._reelColumn = reelColumn
 
 	local detailColumn = frame(body, "DetailColumn", Colors.Panel, 0)
-	corner(detailColumn, 4)
+	corner(detailColumn, InterfaceTokens.Radii.Medium)
 	stroke(detailColumn, Colors.SteelDark, 1, 0.18)
-	local detailHeading = label(detailColumn, "Heading", "SOURCE INTELLIGENCE", 12, Colors.Orange, Fonts.Technical)
-	detailHeading.Position = UDim2.fromOffset(12, 8)
-	detailHeading.Size = UDim2.new(1, -24, 0, 24)
-	separator(detailColumn, UDim2.fromOffset(12, 36), UDim2.new(1, -24, 0, 1))
-	local detailName = label(detailColumn, "SourceName", "MUNICIPAL TOW LOAD", 18, Colors.Paper, Fonts.Heading)
-	detailName.Position = UDim2.fromOffset(12, 44)
-	detailName.Size = UDim2.new(1, -24, 0, 44)
-	local detailCharacter = label(detailColumn, "Character", "", 12, Colors.Muted, Fonts.Body)
-	detailCharacter.Position = UDim2.fromOffset(12, 88)
-	detailCharacter.Size = UDim2.new(1, -24, 0, 48)
-	local odds = label(detailColumn, "Odds", "", 12, Colors.Paper, Fonts.Technical)
-	odds.Position = UDim2.fromOffset(12, 144)
-	odds.Size = UDim2.new(1, -24, 0, 106)
+	local detailHeading = label(detailColumn, "Heading", "03  REVIEW THE ODDS", 12, Colors.OrangeBright, Fonts.Technical)
+	detailHeading.Position = UDim2.fromOffset(14, 10)
+	detailHeading.Size = UDim2.new(1, -28, 0, 24)
+	separator(detailColumn, UDim2.fromOffset(14, 39), UDim2.new(1, -28, 0, 1))
+	local detailName = label(detailColumn, "SourceName", "MUNICIPAL TOW LOAD", 20, Colors.Paper, Fonts.Heading)
+	detailName.Position = UDim2.fromOffset(14, 48)
+	detailName.Size = UDim2.new(1, -28, 0, 48)
+	local detailCharacter = label(detailColumn, "Character", "", 13, Colors.Muted, Fonts.Body)
+	detailCharacter.Position = UDim2.fromOffset(14, 96)
+	detailCharacter.Size = UDim2.new(1, -28, 0, 58)
+	local odds = label(detailColumn, "Odds", "", 13, Colors.Paper, Fonts.Technical)
+	odds.Position = UDim2.fromOffset(14, 162)
+	odds.Size = UDim2.new(1, -28, 0, 116)
 	odds.TextYAlignment = Enum.TextYAlignment.Top
-	local risks = label(detailColumn, "Risks", "", 12, Colors.Negative, Fonts.Technical)
-	risks.Position = UDim2.fromOffset(12, 256)
-	risks.Size = UDim2.new(1, -24, 0, 74)
+	local risks = label(detailColumn, "Risks", "", 12, Colors.Warning, Fonts.Technical)
+	risks.Position = UDim2.fromOffset(14, 286)
+	risks.Size = UDim2.new(1, -28, 0, 76)
 	risks.TextYAlignment = Enum.TextYAlignment.Top
-	local guarantee = label(detailColumn, "Guarantee", "", 12, Colors.Technical, Fonts.Technical)
-	guarantee.Position = UDim2.fromOffset(12, 336)
-	guarantee.Size = UDim2.new(1, -24, 0, 96)
+	local guarantee = label(detailColumn, "Guarantee", "", 12, Colors.TechnicalBright, Fonts.Technical)
+	guarantee.Position = UDim2.fromOffset(14, 370)
+	guarantee.Size = UDim2.new(1, -28, 0, 86)
 	guarantee.TextYAlignment = Enum.TextYAlignment.Top
 	self._detailName = detailName
 	self._detailCharacter = detailCharacter
@@ -341,17 +370,18 @@ function RecoveryUIController:_build()
 	local bottom = frame(panel, "CommitBar", Colors.PanelRaised, 0)
 	bottom.AnchorPoint = Vector2.new(0, 1)
 	bottom.Position = UDim2.new(0, 2, 1, -2)
-	bottom.Size = UDim2.new(1, -4, 0, 96)
-	local bottomInfo = label(bottom, "Balance", "CASH $0  //  STORAGE 0/1", 13, Colors.Paper, Fonts.Technical)
-	bottomInfo.Position = UDim2.fromOffset(18, 12)
-	bottomInfo.Size = UDim2.new(0.56, -20, 0, 28)
-	local cost = label(bottom, "Cost", "SELECTED COST  $0", 13, Colors.Muted, Fonts.Technical)
-	cost.Position = UDim2.fromOffset(18, 44)
-	cost.Size = UDim2.new(0.56, -20, 0, 28)
+	bottom.Size = UDim2.new(1, -4, 0, 108)
+	local bottomInfo = label(bottom, "Balance", "CASH $0  ·  PROJECT BAYS 0/1", 13, Colors.Paper, Fonts.Technical)
+	bottomInfo.Position = UDim2.fromOffset(20, 16)
+	bottomInfo.Size = UDim2.new(0.54, -24, 0, 28)
+	local cost = label(bottom, "Cost", "SELECT A SUPPLIER", 12, Colors.Muted, Fonts.Technical)
+	cost.Position = UDim2.fromOffset(20, 49)
+	cost.Size = UDim2.new(0.54, -24, 0, 34)
 	local activate = button(bottom, "ActivateRecovery", "ACTIVATE RECOVERY", Colors.Orange)
 	activate.AnchorPoint = Vector2.new(1, 0.5)
-	activate.Position = UDim2.new(1, -16, 0.5, 0)
-	activate.Size = UDim2.new(0.4, 0, 0, 58)
+	activate.Position = UDim2.new(1, -18, 0.5, 0)
+	activate.Size = UDim2.new(0.42, 0, 0, 68)
+	activate.TextSize = 17
 	activate.Activated:Connect(function()
 		if activate.Active and self._callbacks.onActivate then self._callbacks.onActivate(self._selectedPoolId) end
 	end)
@@ -361,34 +391,45 @@ function RecoveryUIController:_build()
 
 	local disposition = frame(gui, "DispositionPanel", Colors.Canvas, 0.02)
 	disposition.AnchorPoint = Vector2.new(0.5, 0.5)
-	disposition.Position = UDim2.fromScale(0.5, 0.63)
-	disposition.Size = UDim2.fromOffset(570, 260)
+	disposition.Position = UDim2.fromScale(0.5, 0.57)
+	disposition.Size = UDim2.fromOffset(720, 390)
 	disposition.Visible = false
 	disposition.ZIndex = 30
-	corner(disposition, 7)
+	corner(disposition, InterfaceTokens.Radii.Large)
 	stroke(disposition, Colors.Steel, 2, 0.12)
-	local dispositionTitle = label(disposition, "Title", "VEHICLE AT INTAKE // DISPOSITION REQUIRED", 17, Colors.Paper, Fonts.Heading)
-	dispositionTitle.Position = UDim2.fromOffset(18, 14)
-	dispositionTitle.Size = UDim2.new(1, -36, 0, 34)
+	gradient(disposition, Colors.Canvas, Color3.fromRGB(13, 15, 16), 90)
+	local dispositionTitle = label(disposition, "Title", "WRECK DELIVERED  ·  CHOOSE ITS FUTURE", 21, Colors.Paper, Fonts.Heading)
+	dispositionTitle.Position = UDim2.fromOffset(22, 16)
+	dispositionTitle.Size = UDim2.new(1, -44, 0, 38)
 	dispositionTitle.ZIndex = 31
+	local dispositionViewport = Instance.new("ViewportFrame")
+	dispositionViewport.Name = "VehiclePreview"
+	dispositionViewport.Position = UDim2.fromOffset(22, 66)
+	dispositionViewport.Size = UDim2.fromOffset(276, 206)
+	dispositionViewport.BorderSizePixel = 0
+	dispositionViewport.ZIndex = 31
+	dispositionViewport.Parent = disposition
+	corner(dispositionViewport, InterfaceTokens.Radii.Medium)
+	stroke(dispositionViewport, Colors.Line, 1, 0.1)
 	local dispositionDetail = label(disposition, "Detail", "", 13, Colors.Muted, Fonts.Technical)
-	dispositionDetail.Position = UDim2.fromOffset(18, 53)
-	dispositionDetail.Size = UDim2.new(1, -36, 0, 94)
+	dispositionDetail.Position = UDim2.fromOffset(318, 66)
+	dispositionDetail.Size = UDim2.new(1, -340, 0, 206)
 	dispositionDetail.TextYAlignment = Enum.TextYAlignment.Top
 	dispositionDetail.ZIndex = 31
 	local store = button(disposition, "Store", "STORE AS PROJECT", Colors.Positive)
-	store.Position = UDim2.new(0, 18, 1, -78)
-	store.Size = UDim2.new(0.5, -27, 0, 56)
+	store.Position = UDim2.new(0, 22, 1, -88)
+	store.Size = UDim2.new(0.5, -33, 0, 66)
 	store.ZIndex = 31
 	store.Activated:Connect(function() if store.Active and self._callbacks.onStore then self._callbacks.onStore() end end)
 	local quickSell = button(disposition, "QuickSell", "QUICK SELL", Colors.SteelDark)
 	quickSell.AnchorPoint = Vector2.new(1, 0)
-	quickSell.Position = UDim2.new(1, -18, 1, -78)
-	quickSell.Size = UDim2.new(0.5, -27, 0, 56)
+	quickSell.Position = UDim2.new(1, -22, 1, -88)
+	quickSell.Size = UDim2.new(0.5, -33, 0, 66)
 	quickSell.ZIndex = 31
 	quickSell.Activated:Connect(function() if quickSell.Active and self._callbacks.onQuickSell then self._callbacks.onQuickSell() end end)
 	self._disposition = disposition
 	self._dispositionDetail = dispositionDetail
+	self._dispositionViewport = dispositionViewport
 	self._storeButton = store
 	self._quickSellButton = quickSell
 
@@ -451,72 +492,118 @@ end
 function RecoveryUIController:_layoutSourceButtons(narrow: boolean)
 	for index, sourceButton in self._sourceButtons do
 		if narrow then
-			sourceButton.Position = UDim2.new((index - 1) / 3, 8, 0, 42)
-			sourceButton.Size = UDim2.new(1 / 3, -13, 0, 66)
+			sourceButton.Position = UDim2.new((index - 1) / 3, 10, 0, 47)
+			sourceButton.Size = UDim2.new(1 / 3, -16, 0, 74)
 		else
-			sourceButton.Position = UDim2.new(0, 10, 0, 46 + (index - 1) * 102)
-			sourceButton.Size = UDim2.new(1, -20, 0, 88)
+			sourceButton.Position = UDim2.new(0, 12, 0, 49 + (index - 1) * 112)
+			sourceButton.Size = UDim2.new(1, -24, 0, 98)
 		end
 	end
 end
 
 function RecoveryUIController:_applyLayout()
 	local viewport = if Workspace.CurrentCamera then Workspace.CurrentCamera.ViewportSize else Vector2.new(1280, 720)
-	local panelWidth = math.min(1120, viewport.X - 24)
-	local panelHeight = math.min(680, viewport.Y - 24)
+	local panelWidth = math.min(InterfaceTokens.Layout.MaximumPanelWidth, viewport.X - 16)
+	local panelHeight = math.min(InterfaceTokens.Layout.MaximumPanelHeight, viewport.Y - 16)
 	self._panel.Size = UDim2.fromOffset(panelWidth, panelHeight)
-	local narrow = panelWidth < 800
+	local narrow = panelWidth < InterfaceTokens.Layout.CompactBreakpoint
+		or panelHeight < InterfaceTokens.Layout.ShortBreakpoint
+	local compactHudWidth = math.min(224, math.max(190, viewport.X * 0.3))
+	local objectiveWidth = if narrow
+		then math.min(430, math.max(210, viewport.X - compactHudWidth - 48))
+		else math.min(430, math.max(210, viewport.X - 190))
+	self._objectivePanel.Position = UDim2.fromOffset(16, InterfaceTokens.Layout.TopHudOffset)
+	self._objectivePanel.Size = UDim2.fromOffset(objectiveWidth, 74)
 	if narrow then
-		self._body.CanvasSize = UDim2.fromOffset(0, 640)
+		self._hudPanel.AnchorPoint = Vector2.new(1, 0)
+		self._hudPanel.Position = UDim2.new(1, -16, 0, InterfaceTokens.Layout.TopHudOffset)
+		self._hudPanel.Size = UDim2.fromOffset(compactHudWidth, 66)
+	else
+		self._hudPanel.AnchorPoint = Vector2.new(0.5, 0)
+		self._hudPanel.Position = UDim2.new(0.5, 0, 0, InterfaceTokens.Layout.TopHudOffset)
+		self._hudPanel.Size = UDim2.fromOffset(350, 66)
+	end
+	if narrow then
+		self._body.CanvasSize = UDim2.fromOffset(0, 768)
 		self._sourceColumn.Position = UDim2.fromOffset(0, 0)
-		self._sourceColumn.Size = UDim2.new(1, -4, 0, 116)
-		self._reelColumn.Position = UDim2.fromOffset(0, 128)
-		self._reelColumn.Size = UDim2.new(1, -4, 0, 238)
-		self._detailColumn.Position = UDim2.fromOffset(0, 378)
-		self._detailColumn.Size = UDim2.new(1, -4, 0, 250)
-		self._detailOdds.Position = UDim2.fromOffset(12, 116)
-		self._detailOdds.Size = UDim2.new(0.52, -16, 0, 118)
-		self._detailRisks.Position = UDim2.new(0.52, 2, 0, 116)
-		self._detailRisks.Size = UDim2.new(0.48, -14, 0, 54)
-		self._detailGuarantee.Position = UDim2.new(0.52, 2, 0, 172)
-		self._detailGuarantee.Size = UDim2.new(0.48, -14, 0, 62)
+		self._sourceColumn.Size = UDim2.new(1, -6, 0, 132)
+		self._reelColumn.Position = UDim2.fromOffset(0, 144)
+		self._reelColumn.Size = UDim2.new(1, -6, 0, 280)
+		self._detailColumn.Position = UDim2.fromOffset(0, 436)
+		self._detailColumn.Size = UDim2.new(1, -6, 0, 320)
+		self._detailOdds.Position = UDim2.fromOffset(14, 145)
+		self._detailOdds.Size = UDim2.new(0.5, -18, 0, 108)
+		self._detailRisks.Position = UDim2.new(0.5, 5, 0, 145)
+		self._detailRisks.Size = UDim2.new(0.5, -19, 0, 88)
+		self._detailGuarantee.Position = UDim2.new(0.5, 5, 0, 239)
+		self._detailGuarantee.Size = UDim2.new(0.5, -19, 0, 64)
 	else
 		self._body.CanvasSize = UDim2.new()
 		self._sourceColumn.Position = UDim2.fromScale(0, 0)
-		self._sourceColumn.Size = UDim2.new(0.235, 0, 1, 0)
-		self._reelColumn.Position = UDim2.new(0.245, 0, 0, 0)
-		self._reelColumn.Size = UDim2.new(0.48, 0, 1, 0)
-		self._detailColumn.Position = UDim2.new(0.735, 0, 0, 0)
-		self._detailColumn.Size = UDim2.new(0.265, 0, 1, 0)
-		self._detailOdds.Position = UDim2.fromOffset(12, 144)
-		self._detailOdds.Size = UDim2.new(1, -24, 0, 106)
-		self._detailRisks.Position = UDim2.fromOffset(12, 256)
-		self._detailRisks.Size = UDim2.new(1, -24, 0, 74)
-		self._detailGuarantee.Position = UDim2.fromOffset(12, 336)
-		self._detailGuarantee.Size = UDim2.new(1, -24, 0, 96)
+		self._sourceColumn.Size = UDim2.new(0.25, 0, 1, 0)
+		self._reelColumn.Position = UDim2.new(0.26, 0, 0, 0)
+		self._reelColumn.Size = UDim2.new(0.43, 0, 1, 0)
+		self._detailColumn.Position = UDim2.new(0.7, 0, 0, 0)
+		self._detailColumn.Size = UDim2.new(0.3, 0, 1, 0)
+		self._detailOdds.Position = UDim2.fromOffset(14, 162)
+		self._detailOdds.Size = UDim2.new(1, -28, 0, 116)
+		self._detailRisks.Position = UDim2.fromOffset(14, 286)
+		self._detailRisks.Size = UDim2.new(1, -28, 0, 76)
+		self._detailGuarantee.Position = UDim2.fromOffset(14, 370)
+		self._detailGuarantee.Size = UDim2.new(1, -28, 0, 86)
 	end
+	self._compact = narrow
 	self:_layoutSourceButtons(narrow)
-	local compactWidth = math.min(570, viewport.X - 24)
-	self._disposition.Size = UDim2.fromOffset(compactWidth, 260)
-	self._upgradePanel.Size = UDim2.fromOffset(math.min(520, viewport.X - 24), 250)
-	self._toast.Size = UDim2.fromOffset(math.min(560, viewport.X - 24), 58)
+	local compactWidth = math.min(720, viewport.X - 20)
+	local dispositionHeight = math.min(390, viewport.Y - 20)
+	self._disposition.Size = UDim2.fromOffset(compactWidth, dispositionHeight)
+	self._dispositionViewport.Visible = compactWidth >= 620 and dispositionHeight >= 330
+	if self._dispositionViewport.Visible then
+		local previewHeight = math.max(150, dispositionHeight - 174)
+		self._dispositionViewport.Size = UDim2.fromOffset(276, previewHeight)
+		self._dispositionDetail.Position = UDim2.fromOffset(318, 66)
+		self._dispositionDetail.Size = UDim2.new(1, -340, 0, previewHeight)
+	else
+		self._dispositionDetail.Position = UDim2.fromOffset(22, 62)
+		self._dispositionDetail.Size = UDim2.new(1, -44, 1, -166)
+	end
+	self._upgradePanel.Size = UDim2.fromOffset(math.min(560, viewport.X - 20), math.min(290, viewport.Y - 20))
+	self._toast.Size = UDim2.fromOffset(math.min(600, viewport.X - 24), 64)
+	self._toast.Position = UDim2.new(0.5, 0, 1, -92)
 end
 
 function RecoveryUIController:_buildSources(sources: {any})
 	for _, sourceButton in self._sourceButtons do sourceButton:Destroy() end
 	self._sourceButtons = {}
 	self._sourceById = {}
+	self._sourceCardRefs = {}
 	for index, source in sources do
 		self._sourceById[source.poolId] = source
-		local sourceButton = button(self._sourceColumn, "Source_" .. source.poolId, string.format("%s\n%s", source.shortName, money(source.baseCost)), Colors.PanelRaised)
-		sourceButton.TextWrapped = true
-		sourceButton.TextXAlignment = Enum.TextXAlignment.Left
+		local model = RecoveryInterfaceModel.source(source, self._state, self._recoveryActive)
+		local sourceButton = button(self._sourceColumn, "Source_" .. source.poolId, "", Colors.PanelRaised)
 		sourceButton:SetAttribute("PoolId", source.poolId)
+		local accent = frame(sourceButton, "Accent", toneColor(model.tone), 0)
+		accent.Size = UDim2.new(0, 5, 1, 0)
+		local segment = label(sourceButton, "Segment", model.segment, 9, toneColor(model.tone), Fonts.Technical)
+		segment.Position = UDim2.fromOffset(14, 7)
+		segment.Size = UDim2.new(1, -24, 0, 16)
+		local sourceName = label(sourceButton, "SourceName", model.shortName, 14, Colors.Paper, Fonts.Heading)
+		sourceName.Position = UDim2.fromOffset(14, 23)
+		sourceName.Size = UDim2.new(1, -24, 0, 25)
+		local price = label(sourceButton, "Price", model.priceText, 13, Colors.Muted, Fonts.Technical)
+		price.Position = UDim2.fromOffset(14, 49)
+		price.Size = UDim2.new(1, -24, 0, 22)
 		sourceButton.Activated:Connect(function()
-			GuiService.SelectedObject = sourceButton
+			if usesFocusSelection() then GuiService.SelectedObject = sourceButton end
 			self:selectSource(source.poolId, true)
 		end)
 		table.insert(self._sourceButtons, sourceButton)
+		self._sourceCardRefs[source.poolId] = {
+			accent = accent,
+			segment = segment,
+			name = sourceName,
+			price = price,
+		}
 	end
 	self:_applyLayout()
 	self:selectSource(self._selectedPoolId, false)
@@ -525,55 +612,62 @@ end
 function RecoveryUIController:selectSource(poolId: string, notify: boolean)
 	local source = self._sourceById[poolId]
 	if source == nil then return end
+	local model = RecoveryInterfaceModel.source(source, self._state, self._recoveryActive)
 	self._selectedPoolId = poolId
 	for _, sourceButton in self._sourceButtons do
 		local selected = sourceButton:GetAttribute("PoolId") == poolId
 		sourceButton:SetAttribute("SelectedSource", selected)
-		sourceButton.BackgroundColor3 = if selected then Colors.OrangePressed else Colors.PanelRaised
+		sourceButton.BackgroundColor3 = if selected then Color3.fromRGB(65, 49, 40) else Colors.PanelRaised
+		local border = sourceButton:FindFirstChildOfClass("UIStroke")
+		if border then
+			border.Color = if selected then Colors.Focus else Colors.Steel
+			border.Thickness = if selected then 2 else 1
+			border.Transparency = if selected then 0.04 else 0.42
+		end
+		local refs = self._sourceCardRefs[sourceButton:GetAttribute("PoolId")]
+		if refs then
+			refs.name.TextColor3 = if selected then Colors.White else Colors.Paper
+			refs.price.TextColor3 = if selected then Colors.OrangeBright else Colors.Muted
+		end
 	end
-	self._detailName.Text = source.displayName
-	self._detailCharacter.Text = source.character
-	local oddsLines = { "VEHICLE CONFIGURATION ODDS" }
-	for _, entry in source.rarityOdds do
-		table.insert(oddsLines, string.format("%s  %.1f%%", string.upper(entry.tier), entry.percent))
-	end
-	self._detailOdds.Text = table.concat(oddsLines, "\n")
+	self._detailName.Text = model.displayName
+	self._detailCharacter.Text = model.detail
+	self._detailOdds.Text = string.format(
+		"CHANCE PROFILE\nUPGRADED TRIM     %.1f%%\nRARE+ TRIM        %.1f%%\nRARE PART / SLOT  %.1f%%",
+		model.upgradedChance,
+		model.rareChance,
+		model.rarePartChance
+	)
 	self._detailRisks.Text = string.format(
-		"SEVERE DAMAGE  %.1f%%\nMISSING PART / SLOT  %.1f%%\nRARE PART / SLOT  %.1f%%",
-		source.severeDamagePercent,
-		source.missingPartPercent,
-		source.rarePartPercent
+		"CONDITION RISK\nSEVERE DAMAGE  %.1f%%\nMISSING PARTS  %.1f%%",
+		model.severeDamageChance,
+		model.missingPartChance
 	)
-	self._detailGuarantee.Text = string.format(
-		"SALVAGE GUARANTEE\n%s+ floor in %d recoveries\nCounter: %d / %d",
-		string.upper(source.guarantee.minimumRarityTier),
-		source.guarantee.recoveriesRemaining,
-		source.guarantee.recoveriesSinceRare,
-		source.guarantee.rareAfterRecoveries
-	)
-	self._cost.Text = "SELECTED COST  " .. money(source.baseCost)
-	local affordable = self._state ~= nil and self._state.cash >= source.baseCost and source.accessible
-	self._activate.Active = affordable and not self._recoveryActive and self._state.intake == nil
-	self._activate.Text = if not source.accessible then "SOURCE LOCKED" elseif not affordable then "INSUFFICIENT CASH" else "ACTIVATE RECOVERY"
-	self._activate.BackgroundColor3 = if self._activate.Active then Colors.Orange else Colors.SteelDark
+	self._detailGuarantee.Text = "SUPPLIER PROTECTION\n" .. model.guaranteeText
+	self._cost.Text = if self._compact
+		then string.format("%s  ·  RARE+ %.1f%%  ·  SEVERE %.1f%%", model.character, model.rareChance, model.severeDamageChance)
+		else model.character
+	self._activate.Active = model.available
+	self._activate.Text = model.actionLabel
+	self._activate.BackgroundColor3 = if model.available then Colors.Orange else Colors.SteelDark
+	self._activate.TextColor3 = if model.available then Colors.White else Colors.Muted
+	local activateBorder = self._activate:FindFirstChildOfClass("UIStroke")
+	if activateBorder then
+		activateBorder.Color = if model.available then Colors.Steel else Colors.SteelDark
+		activateBorder.Transparency = if model.available then 0.42 else 0.65
+	end
 	if notify and self._callbacks.onSelect then self._callbacks.onSelect(poolId) end
 end
 
 function RecoveryUIController:setState(state: any)
 	self._state = state
 	self._recoveryActive = state.presentation.stage ~= "Idle" and state.presentation.stage ~= "AwaitingDisposition"
-	self._hudCash.Text = "CASH  " .. money(state.cash)
-	self._hudStorage.Text = string.format("STORAGE  %d / %d", state.storage.used, state.storage.capacity)
-	self._bottomInfo.Text = string.format("CASH %s  //  STORAGE %d / %d", money(state.cash), state.storage.used, state.storage.capacity)
-	if state.firstTimeObjective then
-		self._objective.Text = state.firstTimeObjective
-	elseif state.presentation.stage == "AwaitingDisposition" then
-		self._objective.Text = "Resolve the vehicle waiting at intake."
-	elseif state.presentation.stage ~= "Idle" then
-		self._objective.Text = "Recovery committed. Watch the gantry crane."
-	else
-		self._objective.Text = "Intake clear. Activate another recovery when ready."
-	end
+	local hud = RecoveryInterfaceModel.hud(state)
+	self._hudCash.Text = hud.cashText
+	self._hudStorage.Text = hud.storageText
+	self._hudStorage.TextColor3 = if hud.storageAvailable then Colors.Paper else Colors.Warning
+	self._bottomInfo.Text = string.format("CASH %s  ·  PROJECT BAYS %s", hud.cashText, hud.storageText)
+	self._objective.Text = hud.objective
 	if #self._sourceButtons == 0 then self:_buildSources(state.sources) else
 		for _, source in state.sources do self._sourceById[source.poolId] = source end
 		self:selectSource(self._selectedPoolId, false)
@@ -583,6 +677,8 @@ end
 function RecoveryUIController:openTerminal(state: any)
 	self:setState(state)
 	self._modal.Visible = true
+	self._objectivePanel.Visible = false
+	self._hudPanel.Visible = false
 	self._disposition.Visible = false
 	self._upgradePanel.Visible = false
 	self._headerStatus.Text = if state.presentation.stage == "Idle" then "SERVER LINK // READY" else "SERVER LINK // " .. string.upper(state.presentation.stage)
@@ -591,9 +687,11 @@ function RecoveryUIController:openTerminal(state: any)
 		self._skipButton.Visible = false
 		for _, item in self._reelTrack:GetChildren() do item:Destroy() end
 		self._reelTrack.Position = UDim2.fromOffset(0, 8)
-		self._reelStatus.Text = "SELECT A SOURCE TO REVIEW REAL ODDS."
+		self._idlePreview.Visible = true
+		self._reelStatus.Text = "CHOOSE A SUPPLIER. THE SERVER DECIDES THE WRECK."
 		self._reelStatus.TextColor3 = Colors.Muted
 	end
+	self._body.CanvasPosition = Vector2.new(0, 0)
 	local selectedButton = nil
 	for _, sourceButton in self._sourceButtons do
 		if sourceButton:GetAttribute("PoolId") == self._selectedPoolId then
@@ -601,7 +699,7 @@ function RecoveryUIController:openTerminal(state: any)
 			break
 		end
 	end
-	GuiService.SelectedObject = selectedButton or self._sourceButtons[1]
+	GuiService.SelectedObject = if usesFocusSelection() then selectedButton or self._sourceButtons[1] else nil
 end
 
 function RecoveryUIController:setBusy(busy: boolean)
@@ -611,40 +709,59 @@ function RecoveryUIController:setBusy(busy: boolean)
 		self._activate.Text = "SERVER COMMITTING..."
 		self._activate.Active = false
 		self._activate.BackgroundColor3 = Colors.SteelDark
+		self._activate.TextColor3 = Colors.Muted
 	end
 end
 
 function RecoveryUIController:_createReelCards(target: any)
 	for _, item in self._reelTrack:GetChildren() do item:Destroy() end
+	self._idlePreview.Visible = false
 	local candidates = {}
 	for index = 1, 11 do
 		local family = PhaseThreeConfig.VisualFamilies[((index * 3) % #PhaseThreeConfig.VisualFamilies) + 1]
 		table.insert(candidates, family)
 	end
 	table.insert(candidates, target)
-	local cardWidth = 158
+	local cardWidth = 178
 	self._reelTrack.Size = UDim2.new(0, #candidates * cardWidth, 1, -16)
 	for index, family in candidates do
 		local card = frame(self._reelTrack, "CandidateCard", Colors.PanelRaised, 0)
 		card.Position = UDim2.fromOffset((index - 1) * cardWidth + 5, 0)
-		card.Size = UDim2.new(0, 148, 1, 0)
-		corner(card, 3)
+		card.Size = UDim2.new(0, 168, 1, 0)
+		card.ZIndex = 7
+		corner(card, InterfaceTokens.Radii.Medium)
 		stroke(card, if index == #candidates then Colors.Orange else Colors.SteelDark, if index == #candidates then 2 else 1, 0.15)
-		createSilhouette(card, family.bodyStyle, if index == #candidates then Colors.Orange else Colors.Steel)
+		local preview = Instance.new("ViewportFrame")
+		preview.Name = "VehiclePreview"
+		preview.Position = UDim2.fromOffset(6, 6)
+		preview.Size = UDim2.new(1, -12, 1, -60)
+		preview.BorderSizePixel = 0
+		preview.ZIndex = 8
+		preview.Parent = card
+		VehicleViewportRenderer.render(preview, family, nil)
+		corner(preview, InterfaceTokens.Radii.Small)
 		local name = label(card, "Name", string.upper(family.displayName), 11, Colors.Paper, Fonts.Heading)
-		name.Position = UDim2.new(0, 8, 1, -50)
+		name.Position = UDim2.new(0, 8, 1, -52)
 		name.Size = UDim2.new(1, -16, 0, 20)
 		name.TextXAlignment = Enum.TextXAlignment.Center
+		name.ZIndex = 8
 		local prototype = label(card, "Prototype", "PROTOTYPE VISUAL FAMILY", 8, Colors.Muted, Fonts.Technical)
 		prototype.Position = UDim2.new(0, 5, 1, -28)
 		prototype.Size = UDim2.new(1, -10, 0, 18)
 		prototype.TextXAlignment = Enum.TextXAlignment.Center
+		prototype.ZIndex = 8
 	end
 	return #candidates, cardWidth
 end
 
 function RecoveryUIController:startReel(commit: any, duration: number, reducedMotion: boolean)
 	self._recoveryActive = true
+	GuiService.SelectedObject = nil
+	if self._compact then
+		TweenService:Create(self._body, TweenInfo.new(InterfaceTokens.Timing.Standard, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
+			CanvasPosition = Vector2.new(0, 144),
+		}):Play()
+	end
 	self._reelGeneration += 1
 	local generation = self._reelGeneration
 	self._headerStatus.Text = "SERVER COMMITTED // REVEAL IN PROGRESS"
@@ -653,7 +770,7 @@ function RecoveryUIController:startReel(commit: any, duration: number, reducedMo
 	local count, cardWidth = self:_createReelCards(commit.visualFamily)
 	self._reelTrack.Position = UDim2.fromOffset(0, 8)
 	local viewportWidth = math.max(280, self._reelViewport.AbsoluteSize.X)
-	local targetX = -((count - 1) * cardWidth) + viewportWidth / 2 - 74
+	local targetX = -((count - 1) * cardWidth) + viewportWidth / 2 - 84
 	local tweenDuration = if reducedMotion then 0.18 else math.max(1.4, duration - 0.15)
 	local tween = TweenService:Create(self._reelTrack, TweenInfo.new(tweenDuration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 		Position = UDim2.fromOffset(targetX, 8),
@@ -683,7 +800,7 @@ function RecoveryUIController:lockResult(commit: any)
 		humanize(commit.trimDefinitionId),
 		string.upper(commit.conditionBandId)
 	)
-	self._reelStatus.TextColor3 = if commit.rarityTier == "Rare" then Colors.Orange else Colors.Paper
+	self._reelStatus.TextColor3 = InterfaceTokens.RarityColors[commit.rarityTier] or Colors.Paper
 	self._headerStatus.Text = "RESULT LOCKED // CRANE DISPATCHED"
 end
 
@@ -699,26 +816,34 @@ function RecoveryUIController:openDisposition(state: any)
 	local intake = state.intake
 	if intake == nil then return end
 	self._modal.Visible = false
+	self._objectivePanel.Visible = true
+	self._hudPanel.Visible = true
 	self._upgradePanel.Visible = false
 	self._disposition.Visible = true
+	local model = RecoveryInterfaceModel.intake(state)
+	if model == nil then return end
+	VehicleViewportRenderer.render(self._dispositionViewport, intake.visualFamily, intake.conditionBandId)
+	corner(self._dispositionViewport, InterfaceTokens.Radii.Medium)
+	stroke(self._dispositionViewport, InterfaceTokens.RarityColors[intake.rarityTier] or Colors.Line, 2, 0.08)
 	self._dispositionDetail.Text = string.format(
-		"%s  //  %s  //  %s\nPROTOTYPE VISUAL  //  %s\nAPPRAISAL RANGE  %s – %s\nQUICK SELL OFFER  %s\nSTORAGE  %d / %d",
-		string.upper(intake.vehicleDisplayName),
-		string.upper(intake.rarityTier),
-		string.upper(intake.conditionBandId),
-		string.upper(intake.visualFamily.displayName),
-		money(intake.estimatedMinimum),
-		money(intake.estimatedMaximum),
-		money(intake.quickSellOffer),
-		state.storage.used,
-		state.storage.capacity
+		"%s\n%s  ·  %s\n%s  ·  %s\n\nESTIMATED MARKET RANGE\n%s\n\nGUARANTEED OFFER\n%s\n\nPROJECT BAYS  %s",
+		model.vehicleName,
+		model.rarity,
+		model.condition,
+		model.visualFamily,
+		model.trim,
+		model.estimatedRange,
+		model.quickSell,
+		model.storageText
 	)
-	local hasCapacity = state.storage.used < state.storage.capacity
-	self._storeButton.Active = hasCapacity
-	self._storeButton.Text = if hasCapacity then "STORE AS PROJECT" else "STORAGE FULL"
-	self._storeButton.BackgroundColor3 = if hasCapacity then Colors.Positive else Colors.SteelDark
-	self._quickSellButton.Text = "QUICK SELL  " .. money(intake.quickSellOffer)
-	GuiService.SelectedObject = if hasCapacity then self._storeButton else self._quickSellButton
+	self._storeButton.Active = model.hasCapacity
+	self._storeButton.Text = model.storeLabel
+	self._storeButton.BackgroundColor3 = if model.hasCapacity then Colors.Positive else Colors.SteelDark
+	self._storeButton.TextColor3 = if model.hasCapacity then Colors.White else Colors.Muted
+	self._quickSellButton.Text = model.sellLabel
+	GuiService.SelectedObject = if usesFocusSelection()
+		then if model.hasCapacity then self._storeButton else self._quickSellButton
+		else nil
 end
 
 function RecoveryUIController:closeDisposition()
@@ -729,6 +854,8 @@ end
 function RecoveryUIController:openUpgrade(state: any)
 	self:setState(state)
 	self._modal.Visible = false
+	self._objectivePanel.Visible = true
+	self._hudPanel.Visible = true
 	self._disposition.Visible = false
 	self._upgradePanel.Visible = true
 	self._upgradeDetail.Text = string.format(
@@ -740,7 +867,9 @@ function RecoveryUIController:openUpgrade(state: any)
 	self._upgradeButton.Active = available
 	self._upgradeButton.Text = if state.upgrade.owned then "EXPANSION COMPLETE" elseif state.cash < state.upgrade.cost then "INSUFFICIENT CASH" else "AUTHORIZE CONTRACT"
 	self._upgradeButton.BackgroundColor3 = if available then Colors.Technical else Colors.SteelDark
-	GuiService.SelectedObject = if available then self._upgradeButton else self._upgradeClose
+	GuiService.SelectedObject = if usesFocusSelection()
+		then if available then self._upgradeButton else self._upgradeClose
+		else nil
 end
 
 function RecoveryUIController:closeUpgrade()
@@ -754,8 +883,9 @@ function RecoveryUIController:showToast(textValue: string, tone: string?)
 	self._toastText.Text = textValue
 	self._toast.Visible = true
 	self._toast.Position = UDim2.new(0.5, 0, 1, 16)
+	local targetOffset = if self._modal.Visible then -132 else -92
 	TweenService:Create(self._toast, TweenInfo.new(0.2, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
-		Position = UDim2.new(0.5, 0, 1, -24),
+		Position = UDim2.new(0.5, 0, 1, targetOffset),
 	}):Play()
 	local marker = textValue
 	task.delay(3.4, function()
@@ -770,6 +900,8 @@ end
 function RecoveryUIController:closeTerminal()
 	if not self._modal.Visible then return end
 	self._modal.Visible = false
+	self._objectivePanel.Visible = true
+	self._hudPanel.Visible = true
 	GuiService.SelectedObject = nil
 	if self._callbacks.onClose then self._callbacks.onClose(self._recoveryActive) end
 end

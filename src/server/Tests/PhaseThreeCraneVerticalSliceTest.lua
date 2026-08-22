@@ -15,8 +15,10 @@ local AnalyticsConfig = require(Shared.Config.AnalyticsConfig)
 local AudioCatalog = require(Shared.Config.AudioCatalog)
 local BuildConfig = require(Shared.Config.BuildConfig)
 local FeatureFlags = require(Shared.Config.FeatureFlags)
+local InterfaceTokens = require(Shared.Config.InterfaceTokens)
 local PhaseThreeConfig = require(Shared.Config.PhaseThreeConfig)
 local ContentRegistry = require(Shared.Definitions.ContentRegistry)
+local RecoveryInterfaceModel = require(Shared.Presentation.RecoveryInterfaceModel)
 local RecoveryPresentationTypes = require(Shared.Types.RecoveryPresentationTypes)
 local TransactionTypes = require(Shared.Types.TransactionTypes)
 local ErrorCodes = require(Shared.Util.ErrorCodes)
@@ -100,7 +102,7 @@ function PhaseThreeCraneVerticalSliceTest.run(): number
 	end
 
 	-- Approved slice flags retain every deferred platform boundary.
-	check(BuildConfig.Phase == 3 and BuildConfig.BuildVersion == "0.5.0-phase-3-crane-vertical-slice", "Phase 3 build identity must be explicit")
+	check(BuildConfig.Phase == 3 and BuildConfig.BuildVersion == "0.5.1-phase-3-interface-model-polish", "Phase 3 interface-polish build identity must be explicit")
 	check(FeatureFlags.WreckProbabilityInfrastructure and FeatureFlags.CraneRecoveryVerticalSlice, "Phase 2 authority and Phase 3 presentation must both be enabled")
 	check(FeatureFlags.RemoteEndpoints and FeatureFlags.Acquisition and FeatureFlags.Disposition, "only approved player-facing flags must be active")
 	check(not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations and not FeatureFlags.AnalyticsDispatch, "real persistence, live economy dispatch, and production analytics must remain off")
@@ -108,9 +110,16 @@ function PhaseThreeCraneVerticalSliceTest.run(): number
 	check(PhaseThreeConfig.InitialCash >= WreckPoolRegistry.byId.municipal_tow_load.baseCost, "first Municipal recovery must be guaranteed affordable")
 	check(PhaseThreeConfig.InitialStorageCapacity == 1 and PhaseThreeConfig.MaximumStorageCapacity == 2, "bounded storage prototype must expose exactly one visible expansion")
 	check(PhaseThreeConfig.Upgrade.capacityAdded == 1 and PhaseThreeConfig.Upgrade.cost > 0, "property upgrade must change capacity for a server cost")
-	check(#PhaseThreeConfig.VisualFamilies == 5, "five clearly temporary visual family silhouettes must exist")
+	check(#PhaseThreeConfig.VisualFamilies == 5, "five clearly temporary visual families must exist")
 	for _, family in PhaseThreeConfig.VisualFamilies do
 		check(type(family.id) == "string" and type(family.bodyStyle) == "string", "prototype visual family metadata must be explicit")
+	end
+	check(InterfaceTokens.Layout.MinimumTapTarget >= 48, "primary interface controls must meet the phone tap-target floor")
+	check(InterfaceTokens.Layout.CompactBreakpoint >= 800 and InterfaceTokens.Layout.ShortBreakpoint >= 480, "responsive breakpoints must cover phone landscape and compact desktop")
+	check(InterfaceTokens.TextSizes.Button >= 16 and InterfaceTokens.TextSizes.Heading >= 20, "primary interface type must remain readable")
+	check(InterfaceTokens.RarityColors.Common ~= InterfaceTokens.RarityColors.Rare, "rarity hierarchy must remain visually distinct")
+	for _, presentation in PhaseThreeConfig.SourcePresentation do
+		check(type(presentation.segment) == "string" and type(presentation.tone) == "string", "each source needs a scannable segment and tone")
 	end
 
 	-- Audio is a bounded, auditable support layer, not imported identity art.
@@ -130,6 +139,7 @@ function PhaseThreeCraneVerticalSliceTest.run(): number
 	for _, source in describedAll.value do
 		check(math.abs(sumOdds(source.rarityOdds) - 100) < 0.01, "server-derived rarity odds must total 100 percent")
 		check(source.severeDamagePercent >= 0 and source.missingPartPercent >= 0 and source.rarePartPercent >= 0, "risk facts must be real bounded server percentages")
+		check(type(source.segment) == "string" and type(source.tone) == "string", "source view must carry its configured interface segment and tone")
 		check(source.guarantee.recoveriesRemaining == source.guarantee.rareAfterRecoveries, "fresh guarantee display must derive from counter state")
 	end
 	local changedMunicipal = copy(WreckPoolRegistry.byId.municipal_tow_load)
@@ -141,6 +151,45 @@ function PhaseThreeCraneVerticalSliceTest.run(): number
 	check(changedDescription.value.rarityOdds[3].percent == 25, "UI Rare odds must not be hard-coded separately")
 	local lockedDescription = RecoverySourceViewService.describe(WreckPoolRegistry.byId.collector_recovery, guarantee, 1)
 	check(lockedDescription.ok and not lockedDescription.value.accessible, "source access must be server-derived")
+	local presentationState = {
+		cash = PhaseThreeConfig.InitialCash,
+		intake = nil,
+		storage = { used = 0, capacity = 1 },
+		presentation = { stage = "Idle" },
+	}
+	local municipalModel = RecoveryInterfaceModel.source(describedAll.value[1], presentationState, false)
+	check(municipalModel.available and string.find(municipalModel.actionLabel, municipalModel.priceText, 1, true) ~= nil, "available source CTA must include the server-derived cost")
+	check(municipalModel.upgradedChance >= municipalModel.rareChance and municipalModel.rareChance >= 0, "source model must aggregate rarity tiers monotonically")
+	check(municipalModel.severeDamageChance == describedAll.value[1].severeDamagePercent, "presentation risk must remain derived from the server view")
+	local occupiedState = copy(presentationState)
+	occupiedState.intake = { vehicleInstanceId = "occupied" }
+	local occupiedModel = RecoveryInterfaceModel.source(describedAll.value[1], occupiedState, false)
+	check(not occupiedModel.available and occupiedModel.actionLabel == "CLEAR INTAKE FIRST", "occupied intake must disable the presentation CTA")
+	local recoveringModel = RecoveryInterfaceModel.source(describedAll.value[1], occupiedState, true)
+	check(not recoveringModel.available and recoveringModel.actionLabel == "RECOVERY IN PROGRESS", "an awarded intake must still report the active reveal before disposition")
+	local poorState = copy(presentationState)
+	poorState.cash = 0
+	local poorModel = RecoveryInterfaceModel.source(describedAll.value[1], poorState, false)
+	check(not poorModel.available and string.find(poorModel.actionLabel, "NEED", 1, true) ~= nil, "insufficient cash must explain the gap")
+	local lockedModel = RecoveryInterfaceModel.source(lockedDescription.value, presentationState, false)
+	check(not lockedModel.available and lockedModel.actionLabel == "SOURCE LOCKED", "server access locks must remain clear in the interface model")
+	local hudModel = RecoveryInterfaceModel.hud(presentationState)
+	check(hudModel.cashText == "$6,500" and hudModel.storageText == "0 / 1" and hudModel.storageAvailable, "HUD model must format authoritative state without mutation")
+	local intakeModel = RecoveryInterfaceModel.intake({
+		storage = { used = 0, capacity = 1 },
+		intake = {
+			vehicleDisplayName = "Ironclad Mule",
+			rarityTier = "Rare",
+			conditionBandId = "Worn",
+			visualFamily = PhaseThreeConfig.VisualFamilies[4],
+			trimDefinitionId = "ironclad_mule_workhorse_trim",
+			estimatedMinimum = 2_250,
+			estimatedMaximum = 3_900,
+			quickSellOffer = 1_850,
+		},
+	})
+	check(intakeModel ~= nil and intakeModel.hasCapacity and intakeModel.estimatedRange == "$2,250 – $3,900", "intake model must present the server appraisal range")
+	check(intakeModel ~= nil and intakeModel.sellLabel == "SELL NOW  ·  $1,850", "intake choice must present the exact server offer")
 
 	-- The generic endpoint accepts only narrow intents and never economic facts.
 	check(RemoteIntentValidator.validate("request_experience_state", {}).ok, "state request must accept an empty payload")

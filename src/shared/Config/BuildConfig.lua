@@ -3,7 +3,7 @@
 local BuildConfig = {
 	Environment = "Development",
 	Phase = 3,
-	BuildVersion = "0.5.0-phase-3-crane-vertical-slice",
+	BuildVersion = "0.5.1-phase-3-interface-model-polish",
 	ContentVersion = 4,
 	SchemaVersion = 2,
 	FeatureFlagVersion = 5,

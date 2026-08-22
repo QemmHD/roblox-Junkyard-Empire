@@ -575,7 +575,8 @@ function PhaseThreeWorldBuilder:build(): any
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "PlayerLotSpawn"
 	spawn.Size = Vector3.new(7, 0.6, 7)
-	spawn.CFrame = CFrame.new(22, 0.6, 112)
+	local spawnPosition = Vector3.new(34, 0.6, 98)
+	spawn.CFrame = CFrame.lookAt(spawnPosition, Vector3.new(39, 2.6, 87))
 	spawn.Anchored = true
 	spawn.CanCollide = false
 	spawn.Neutral = true
