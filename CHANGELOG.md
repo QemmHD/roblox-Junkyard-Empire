@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added build `0.5.2-phase-3-winning-interface-polish` in stacked draft PR #14: Core UI safe-area handling, a deterministic frozen layout model, distinct compact Choice/Reveal compositions, a model-first appraisal decision, stronger temporary wreck silhouettes/staging, and more specific commit/storage/sale feedback.
+- Added exact Galaxy A06 and iPhone 11 safe-root geometry gates. Real Studio now passes 789/789 checks with zero unexpected project warnings/errors, 104/104 filesystem/generated Studio Luau parity, and full small-phone plus iPhone landscape visual-flow evidence.
 - Added build `0.5.1-phase-3-interface-model-polish` on a branch stacked over draft PR #5: server-derived presentation models, richer industrial hierarchy, restrained interaction states, responsive HUD/terminal/disposition layouts, and five reusable 3D `ViewportFrame` wreck families replacing flat UI silhouettes.
 - Added supplier segment/tone metadata to the bounded server view, aggregate Rare+ and risk communication, clear recovery/disposition CTA states, condition-aware 3D previews, closer terminal-facing spawn onboarding, and input-specific focus behavior without adding a remote, trusted client value, live persistence, commerce, or production publish.
 - Added 20 Phase 3 interface/model checks. Real Studio now passes 776/776 with zero project warnings/errors; desktop, iPhone 17 Pro landscape, and low-end Galaxy A06 landscape layouts were visually exercised, and Device Simulator was returned to its default viewport.
