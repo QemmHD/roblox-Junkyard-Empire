@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local InterfaceTokens = require(Shared.Config.InterfaceTokens)
 local PhaseThreeConfig = require(Shared.Config.PhaseThreeConfig)
 local RecoveryInterfaceModel = require(Shared.Presentation.RecoveryInterfaceModel)
+local RecoveryLayoutModel = require(Shared.Presentation.RecoveryLayoutModel)
 local VehicleViewportRenderer = require(script.Parent.Parent.UI.VehicleViewportRenderer)
 
 local Colors = InterfaceTokens.Colors
@@ -88,6 +89,16 @@ local function button(parent: Instance, name: string, textValue: string, color: 
 	local border = stroke(item, Colors.Steel, 1, 0.42)
 	local scale = Instance.new("UIScale")
 	scale.Parent = item
+	local scaleTween: Tween? = nil
+	local function setScale(value: number)
+		if scaleTween then scaleTween:Cancel() end
+		scaleTween = TweenService:Create(
+			scale,
+			TweenInfo.new(InterfaceTokens.Timing.Fast, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+			{ Scale = value }
+		)
+		scaleTween:Play()
+	end
 	local function setHover(hovered: boolean)
 		if not item.Active then return end
 		local restColor = if item:GetAttribute("SelectedSource") == true
@@ -101,20 +112,20 @@ local function button(parent: Instance, name: string, textValue: string, color: 
 		setHover(true)
 	end)
 	item.SelectionLost:Connect(function()
-		scale.Scale = 1
+		setScale(1)
 		if item:GetAttribute("SelectedSource") ~= true then setHover(false) end
 	end)
 	item.MouseEnter:Connect(function()
 		setHover(true)
 	end)
 	item.MouseLeave:Connect(function()
-		scale.Scale = 1
+		setScale(1)
 		if item:GetAttribute("SelectedSource") ~= true then setHover(false) end
 	end)
 	item.MouseButton1Down:Connect(function()
-		if item.Active then scale.Scale = 0.975 end
+		if item.Active then setScale(0.965) end
 	end)
-	item.MouseButton1Up:Connect(function() scale.Scale = 1 end)
+	item.MouseButton1Up:Connect(function() setScale(1) end)
 	return item
 end
 
@@ -152,6 +163,7 @@ function RecoveryUIController.new(audioController: any)
 	self._sourceCardRefs = {}
 	self._reelGeneration = 0
 	self._recoveryActive = false
+	self._terminalMode = "Choice"
 	self:_build()
 	return self
 end
@@ -168,13 +180,18 @@ function RecoveryUIController:_build()
 	gui.Name = "JunkyardEmpirePhaseThreeUI"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false
-	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ClipToDeviceSafeArea = true
 	gui.DisplayOrder = 40
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 	self._gui = gui
 
-	local objective = frame(gui, "Objective", Colors.Panel, 0.08)
+	local root = frame(gui, "SafeRoot", Colors.Black, 1)
+	root.Size = UDim2.fromScale(1, 1)
+	self._root = root
+
+	local objective = frame(root, "Objective", Colors.Panel, 0.08)
 	objective.Position = UDim2.fromOffset(20, InterfaceTokens.Layout.TopHudOffset)
 	objective.Size = UDim2.fromOffset(430, 74)
 	corner(objective, InterfaceTokens.Radii.Medium)
@@ -191,7 +208,7 @@ function RecoveryUIController:_build()
 	self._objective = objectiveText
 	self._objectivePanel = objective
 
-	local hud = frame(gui, "YardStatus", Colors.Panel, 0.08)
+	local hud = frame(root, "YardStatus", Colors.Panel, 0.08)
 	hud.AnchorPoint = Vector2.new(0.5, 0)
 	hud.Position = UDim2.new(0.5, 0, 0, InterfaceTokens.Layout.TopHudOffset)
 	hud.Size = UDim2.fromOffset(350, 66)
@@ -217,7 +234,7 @@ function RecoveryUIController:_build()
 	self._hudStorage = storage
 	self._hudPanel = hud
 
-	local modal = frame(gui, "TerminalModal", Colors.Scrim, 0.18)
+	local modal = frame(root, "TerminalModal", Colors.Scrim, 0.18)
 	modal.Size = UDim2.fromScale(1, 1)
 	modal.Visible = false
 	self._modal = modal
@@ -255,6 +272,10 @@ function RecoveryUIController:_build()
 	close.Activated:Connect(function()
 		self:closeTerminal()
 	end)
+	self._header = header
+	self._headerTitle = title
+	self._headerHint = headerHint
+	self._closeButton = close
 
 	local body = Instance.new("ScrollingFrame")
 	body.Name = "TerminalBody"
@@ -277,6 +298,7 @@ function RecoveryUIController:_build()
 	sourceHeading.Size = UDim2.new(1, -28, 0, 24)
 	separator(sourceColumn, UDim2.fromOffset(14, 39), UDim2.new(1, -28, 0, 1))
 	self._sourceColumn = sourceColumn
+	self._sourceHeading = sourceHeading
 
 	local reelColumn = frame(body, "ReelColumn", Colors.Panel, 0)
 	corner(reelColumn, InterfaceTokens.Radii.Medium)
@@ -334,6 +356,7 @@ function RecoveryUIController:_build()
 	end)
 	self._skipButton = skip
 	self._reelColumn = reelColumn
+	self._reelHeading = reelHeading
 
 	local detailColumn = frame(body, "DetailColumn", Colors.Panel, 0)
 	corner(detailColumn, InterfaceTokens.Radii.Medium)
@@ -366,6 +389,7 @@ function RecoveryUIController:_build()
 	self._detailRisks = risks
 	self._detailGuarantee = guarantee
 	self._detailColumn = detailColumn
+	self._detailHeading = detailHeading
 
 	local bottom = frame(panel, "CommitBar", Colors.PanelRaised, 0)
 	bottom.AnchorPoint = Vector2.new(0, 1)
@@ -388,52 +412,99 @@ function RecoveryUIController:_build()
 	self._bottomInfo = bottomInfo
 	self._cost = cost
 	self._activate = activate
+	self._commitBar = bottom
 
-	local disposition = frame(gui, "DispositionPanel", Colors.Canvas, 0.02)
+	local disposition = frame(root, "DispositionPanel", Colors.Canvas, 0.02)
 	disposition.AnchorPoint = Vector2.new(0.5, 0.5)
-	disposition.Position = UDim2.fromScale(0.5, 0.57)
-	disposition.Size = UDim2.fromOffset(720, 390)
+	disposition.Position = UDim2.fromScale(0.5, 0.5)
+	disposition.Size = UDim2.fromOffset(760, 420)
 	disposition.Visible = false
 	disposition.ZIndex = 30
 	corner(disposition, InterfaceTokens.Radii.Large)
 	stroke(disposition, Colors.Steel, 2, 0.12)
 	gradient(disposition, Colors.Canvas, Color3.fromRGB(13, 15, 16), 90)
-	local dispositionTitle = label(disposition, "Title", "WRECK DELIVERED  ·  CHOOSE ITS FUTURE", 21, Colors.Paper, Fonts.Heading)
-	dispositionTitle.Position = UDim2.fromOffset(22, 16)
-	dispositionTitle.Size = UDim2.new(1, -44, 0, 38)
+	local dispositionAccent = frame(disposition, "RarityAccent", Colors.Orange, 0)
+	dispositionAccent.Size = UDim2.new(1, 0, 0, 5)
+	dispositionAccent.ZIndex = 31
+	local dispositionTitle = label(disposition, "Title", "WRECK DELIVERED", 21, Colors.Paper, Fonts.Heading)
+	dispositionTitle.Position = UDim2.fromOffset(18, 13)
+	dispositionTitle.Size = UDim2.new(1, -36, 0, 34)
 	dispositionTitle.ZIndex = 31
+	local dispositionKicker = label(disposition, "DecisionPrompt", "KEEP THE DISCOVERY OR TAKE THE GUARANTEED CASH", 10, Colors.Subtle, Fonts.Technical)
+	dispositionKicker.Position = UDim2.fromOffset(18, 38)
+	dispositionKicker.Size = UDim2.new(1, -36, 0, 18)
+	dispositionKicker.ZIndex = 31
 	local dispositionViewport = Instance.new("ViewportFrame")
 	dispositionViewport.Name = "VehiclePreview"
-	dispositionViewport.Position = UDim2.fromOffset(22, 66)
-	dispositionViewport.Size = UDim2.fromOffset(276, 206)
+	dispositionViewport.Position = UDim2.fromOffset(18, 58)
+	dispositionViewport.Size = UDim2.fromOffset(300, 244)
 	dispositionViewport.BorderSizePixel = 0
 	dispositionViewport.ZIndex = 31
 	dispositionViewport.Parent = disposition
 	corner(dispositionViewport, InterfaceTokens.Radii.Medium)
-	stroke(dispositionViewport, Colors.Line, 1, 0.1)
-	local dispositionDetail = label(disposition, "Detail", "", 13, Colors.Muted, Fonts.Technical)
-	dispositionDetail.Position = UDim2.fromOffset(318, 66)
-	dispositionDetail.Size = UDim2.new(1, -340, 0, 206)
-	dispositionDetail.TextYAlignment = Enum.TextYAlignment.Top
-	dispositionDetail.ZIndex = 31
-	local store = button(disposition, "Store", "STORE AS PROJECT", Colors.Positive)
-	store.Position = UDim2.new(0, 22, 1, -88)
-	store.Size = UDim2.new(0.5, -33, 0, 66)
+	local dispositionViewportStroke = stroke(dispositionViewport, Colors.Line, 1, 0.1)
+	local dispositionSummary = frame(disposition, "DecisionSummary", Colors.Panel, 0.08)
+	dispositionSummary.Position = UDim2.fromOffset(334, 58)
+	dispositionSummary.Size = UDim2.new(1, -352, 0, 244)
+	dispositionSummary.ZIndex = 31
+	corner(dispositionSummary, InterfaceTokens.Radii.Medium)
+	stroke(dispositionSummary, Colors.SteelDark, 1, 0.24)
+	local dispositionName = label(dispositionSummary, "VehicleName", "IRONCLAD MULE", 22, Colors.White, Fonts.Heading)
+	dispositionName.Position = UDim2.fromOffset(16, 10)
+	dispositionName.Size = UDim2.new(1, -32, 0, 32)
+	dispositionName.ZIndex = 32
+	local dispositionMeta = label(dispositionSummary, "VehicleMeta", "COMMON  ·  SALVAGE", 11, Colors.Muted, Fonts.Technical)
+	dispositionMeta.Position = UDim2.fromOffset(16, 40)
+	dispositionMeta.Size = UDim2.new(1, -32, 0, 34)
+	dispositionMeta.TextYAlignment = Enum.TextYAlignment.Top
+	dispositionMeta.ZIndex = 32
+	local estimateCaption = label(dispositionSummary, "EstimateCaption", "ESTIMATED PROJECT VALUE", 10, Colors.Subtle, Fonts.Technical)
+	estimateCaption.Position = UDim2.fromOffset(16, 82)
+	estimateCaption.Size = UDim2.new(1, -32, 0, 18)
+	estimateCaption.ZIndex = 32
+	local dispositionEstimate = label(dispositionSummary, "Estimate", "$0 – $0", 21, Colors.Paper, Fonts.Heading)
+	dispositionEstimate.Position = UDim2.fromOffset(16, 99)
+	dispositionEstimate.Size = UDim2.new(1, -32, 0, 32)
+	dispositionEstimate.ZIndex = 32
+	local offerCaption = label(dispositionSummary, "OfferCaption", "GUARANTEED CASH OFFER", 10, Colors.Subtle, Fonts.Technical)
+	offerCaption.Position = UDim2.fromOffset(16, 139)
+	offerCaption.Size = UDim2.new(1, -32, 0, 18)
+	offerCaption.ZIndex = 32
+	local dispositionOffer = label(dispositionSummary, "Offer", "$0", 18, Colors.OrangeBright, Fonts.Heading)
+	dispositionOffer.Position = UDim2.fromOffset(16, 156)
+	dispositionOffer.Size = UDim2.new(1, -32, 0, 30)
+	dispositionOffer.ZIndex = 32
+	local dispositionStorage = label(dispositionSummary, "Storage", "PROJECT BAYS  0 / 1", 11, Colors.TechnicalBright, Fonts.Technical)
+	dispositionStorage.Position = UDim2.fromOffset(16, 199)
+	dispositionStorage.Size = UDim2.new(1, -32, 0, 28)
+	dispositionStorage.ZIndex = 32
+	local store = button(disposition, "Store", "KEEP AS PROJECT", Colors.Positive)
+	store.Position = UDim2.new(0, 18, 1, -84)
+	store.Size = UDim2.new(0.5, -27, 0, 66)
 	store.ZIndex = 31
 	store.Activated:Connect(function() if store.Active and self._callbacks.onStore then self._callbacks.onStore() end end)
-	local quickSell = button(disposition, "QuickSell", "QUICK SELL", Colors.SteelDark)
+	local quickSell = button(disposition, "QuickSell", "SELL FOR CASH", Colors.SteelDark)
 	quickSell.AnchorPoint = Vector2.new(1, 0)
-	quickSell.Position = UDim2.new(1, -22, 1, -88)
-	quickSell.Size = UDim2.new(0.5, -33, 0, 66)
+	quickSell.Position = UDim2.new(1, -18, 1, -84)
+	quickSell.Size = UDim2.new(0.5, -27, 0, 66)
 	quickSell.ZIndex = 31
 	quickSell.Activated:Connect(function() if quickSell.Active and self._callbacks.onQuickSell then self._callbacks.onQuickSell() end end)
 	self._disposition = disposition
-	self._dispositionDetail = dispositionDetail
+	self._dispositionAccent = dispositionAccent
+	self._dispositionTitle = dispositionTitle
+	self._dispositionKicker = dispositionKicker
+	self._dispositionSummary = dispositionSummary
+	self._dispositionName = dispositionName
+	self._dispositionMeta = dispositionMeta
+	self._dispositionEstimate = dispositionEstimate
+	self._dispositionOffer = dispositionOffer
+	self._dispositionStorage = dispositionStorage
 	self._dispositionViewport = dispositionViewport
+	self._dispositionViewportStroke = dispositionViewportStroke
 	self._storeButton = store
 	self._quickSellButton = quickSell
 
-	local upgrade = frame(gui, "UpgradePanel", Colors.Canvas, 0.02)
+	local upgrade = frame(root, "UpgradePanel", Colors.Canvas, 0.02)
 	upgrade.AnchorPoint = Vector2.new(0.5, 0.5)
 	upgrade.Position = UDim2.fromScale(0.5, 0.55)
 	upgrade.Size = UDim2.fromOffset(520, 250)
@@ -466,7 +537,7 @@ function RecoveryUIController:_build()
 	self._upgradeDetail = upgradeDetail
 	self._upgradeButton = purchase
 
-	local toast = frame(gui, "Toast", Colors.PanelRaised, 0.02)
+	local toast = frame(root, "Toast", Colors.PanelRaised, 0.02)
 	toast.AnchorPoint = Vector2.new(0.5, 1)
 	toast.Position = UDim2.new(0.5, 0, 1, -24)
 	toast.Size = UDim2.fromOffset(560, 58)
@@ -485,29 +556,43 @@ function RecoveryUIController:_build()
 	self._toastText = toastText
 
 	self:_applyLayout()
-	local camera = Workspace.CurrentCamera
-	if camera then camera:GetPropertyChangedSignal("ViewportSize"):Connect(function() self:_applyLayout() end) end
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() self:_applyLayout() end)
+	task.defer(function() self:_applyLayout() end)
 end
 
 function RecoveryUIController:_layoutSourceButtons(narrow: boolean)
+	local sourceCardHeight = if self._layout then self._layout.sourceCardHeight else 74
 	for index, sourceButton in self._sourceButtons do
 		if narrow then
-			sourceButton.Position = UDim2.new((index - 1) / 3, 10, 0, 47)
-			sourceButton.Size = UDim2.new(1 / 3, -16, 0, 74)
+			sourceButton.Position = UDim2.new((index - 1) / 3, 4, 0, 43)
+			sourceButton.Size = UDim2.new(1 / 3, -8, 0, sourceCardHeight)
 		else
 			sourceButton.Position = UDim2.new(0, 12, 0, 49 + (index - 1) * 112)
 			sourceButton.Size = UDim2.new(1, -24, 0, 98)
+		end
+		local refs = self._sourceCardRefs[sourceButton:GetAttribute("PoolId")]
+		if refs then
+			refs.segment.TextSize = if narrow then 10 else 9
+			refs.segment.Position = UDim2.fromOffset(if narrow then 12 else 14, if narrow then 6 else 7)
+			refs.name.TextSize = if narrow then 16 else 14
+			refs.name.Position = UDim2.fromOffset(if narrow then 12 else 14, if narrow then 23 else 23)
+			refs.name.TextWrapped = false
+			refs.name.TextTruncate = Enum.TextTruncate.AtEnd
+			refs.price.TextSize = if narrow then 14 else 13
+			refs.price.Position = UDim2.fromOffset(if narrow then 12 else 14, if narrow then 50 else 49)
 		end
 	end
 end
 
 function RecoveryUIController:_applyLayout()
-	local viewport = if Workspace.CurrentCamera then Workspace.CurrentCamera.ViewportSize else Vector2.new(1280, 720)
-	local panelWidth = math.min(InterfaceTokens.Layout.MaximumPanelWidth, viewport.X - 16)
-	local panelHeight = math.min(InterfaceTokens.Layout.MaximumPanelHeight, viewport.Y - 16)
-	self._panel.Size = UDim2.fromOffset(panelWidth, panelHeight)
-	local narrow = panelWidth < InterfaceTokens.Layout.CompactBreakpoint
-		or panelHeight < InterfaceTokens.Layout.ShortBreakpoint
+	local rootSize = self._root.AbsoluteSize
+	local viewport = if rootSize.X >= 2 and rootSize.Y >= 2
+		then rootSize
+		else if Workspace.CurrentCamera then Workspace.CurrentCamera.ViewportSize else Vector2.new(1280, 720)
+	local layout = RecoveryLayoutModel.compute(viewport.X, viewport.Y, self._terminalMode)
+	self._layout = layout
+	self._panel.Size = UDim2.fromOffset(layout.panelWidth, layout.panelHeight)
+	local narrow = layout.compact
 	local compactHudWidth = math.min(224, math.max(190, viewport.X * 0.3))
 	local objectiveWidth = if narrow
 		then math.min(430, math.max(210, viewport.X - compactHudWidth - 48))
@@ -523,26 +608,99 @@ function RecoveryUIController:_applyLayout()
 		self._hudPanel.Position = UDim2.new(0.5, 0, 0, InterfaceTokens.Layout.TopHudOffset)
 		self._hudPanel.Size = UDim2.fromOffset(350, 66)
 	end
+
+	self._header.Size = UDim2.new(1, -4, 0, layout.headerHeight)
+	self._body.Position = UDim2.fromOffset(if narrow then 8 else 14, layout.bodyTop)
+	self._body.Size = UDim2.new(1, if narrow then -16 else -28, 0, layout.bodyHeight)
+	self._commitBar.Visible = layout.commitBarHeight > 0
+	self._commitBar.Size = UDim2.new(1, -4, 0, layout.commitBarHeight)
+	self._headerTitle.Text = if narrow and self._terminalMode == "Reveal" then "INCOMING WRECK" else "CRANE RECOVERY TERMINAL"
 	if narrow then
-		self._body.CanvasSize = UDim2.fromOffset(0, 768)
+		self._headerTitle.Position = UDim2.fromOffset(18, 4)
+		self._headerTitle.Size = UDim2.new(1, -160, 0, 27)
+		self._headerTitle.TextSize = 18
+		self._headerTitle.TextWrapped = false
+		self._headerTitle.TextTruncate = Enum.TextTruncate.AtEnd
+		self._headerStatus.Position = UDim2.fromOffset(18, 30)
+		self._headerStatus.Size = UDim2.new(1, -160, 0, 20)
+		self._headerStatus.TextSize = 10
+		self._headerHint.Visible = not UserInputService.TouchEnabled
+		self._headerHint.Position = UDim2.new(1, -78, 0.5, 0)
+		self._headerHint.Size = UDim2.fromOffset(96, 24)
+		self._closeButton.Position = UDim2.new(1, -8, 0.5, 0)
+		self._closeButton.Size = UDim2.fromOffset(62, 44)
+		self._body.CanvasSize = UDim2.new()
+		self._body.CanvasPosition = Vector2.new(0, 0)
+		self._sourceColumn.Visible = self._terminalMode == "Choice"
+		self._reelColumn.Visible = self._terminalMode == "Reveal"
+		self._detailColumn.Visible = false
 		self._sourceColumn.Position = UDim2.fromOffset(0, 0)
-		self._sourceColumn.Size = UDim2.new(1, -6, 0, 132)
-		self._reelColumn.Position = UDim2.fromOffset(0, 144)
-		self._reelColumn.Size = UDim2.new(1, -6, 0, 280)
-		self._detailColumn.Position = UDim2.fromOffset(0, 436)
-		self._detailColumn.Size = UDim2.new(1, -6, 0, 320)
+		self._sourceColumn.Size = UDim2.fromScale(1, 1)
+		self._sourceHeading.Position = UDim2.fromOffset(12, 7)
+		self._sourceHeading.Size = UDim2.new(1, -24, 0, 28)
+		self._sourceHeading.TextSize = 11
+		self._reelColumn.Position = UDim2.fromOffset(0, 0)
+		self._reelColumn.Size = UDim2.fromScale(1, 1)
+		self._reelHeading.Position = UDim2.fromOffset(12, 6)
+		self._reelHeading.Size = UDim2.new(1, -154, 0, 30)
+		self._reelHeading.TextSize = 11
+		self._reelViewport.Position = UDim2.fromOffset(10, 38)
+		self._reelViewport.Size = UDim2.new(1, -20, 1, -84)
+		self._reelStatus.Position = UDim2.new(0, 10, 1, -43)
+		self._reelStatus.Size = UDim2.new(1, -20, 0, 35)
+		self._reelStatus.TextSize = 11
+		self._reelStatus.ZIndex = 10
+		self._skipButton.AnchorPoint = Vector2.new(1, 0)
+		self._skipButton.Position = UDim2.new(1, -8, 0, 4)
+		self._skipButton.Size = UDim2.fromOffset(132, InterfaceTokens.Layout.MinimumTapTarget)
+		self._skipButton.TextSize = 12
+		self._detailColumn.Position = UDim2.fromOffset(0, 0)
+		self._detailColumn.Size = UDim2.fromScale(1, 1)
 		self._detailOdds.Position = UDim2.fromOffset(14, 145)
 		self._detailOdds.Size = UDim2.new(0.5, -18, 0, 108)
 		self._detailRisks.Position = UDim2.new(0.5, 5, 0, 145)
 		self._detailRisks.Size = UDim2.new(0.5, -19, 0, 88)
 		self._detailGuarantee.Position = UDim2.new(0.5, 5, 0, 239)
 		self._detailGuarantee.Size = UDim2.new(0.5, -19, 0, 64)
+		self._bottomInfo.Position = UDim2.fromOffset(14, 8)
+		self._bottomInfo.Size = UDim2.new(0.52, -20, 0, 22)
+		self._bottomInfo.TextSize = 11
+		self._cost.Position = UDim2.fromOffset(14, 31)
+		self._cost.Size = UDim2.new(0.52, -20, 1, -37)
+		self._cost.TextSize = 11
+		self._activate.Position = UDim2.new(1, -12, 0.5, 0)
+		self._activate.Size = UDim2.new(0.46, 0, 0, math.max(56, layout.commitBarHeight - 18))
+		self._activate.TextSize = 16
 	else
+		self._headerTitle.Position = UDim2.fromOffset(26, 8)
+		self._headerTitle.Size = UDim2.new(1, -250, 0, 31)
+		self._headerTitle.TextSize = 23
+		self._headerStatus.Position = UDim2.fromOffset(26, 42)
+		self._headerStatus.Size = UDim2.new(1, -250, 0, 22)
+		self._headerStatus.TextSize = 12
+		self._headerHint.Visible = true
+		self._headerHint.Position = UDim2.new(1, -92, 0.5, 0)
+		self._headerHint.Size = UDim2.fromOffset(150, 30)
+		self._closeButton.Position = UDim2.new(1, -10, 0.5, 0)
+		self._closeButton.Size = UDim2.fromOffset(70, 48)
 		self._body.CanvasSize = UDim2.new()
+		self._sourceColumn.Visible = true
+		self._reelColumn.Visible = true
+		self._detailColumn.Visible = true
 		self._sourceColumn.Position = UDim2.fromScale(0, 0)
 		self._sourceColumn.Size = UDim2.new(0.25, 0, 1, 0)
 		self._reelColumn.Position = UDim2.new(0.26, 0, 0, 0)
 		self._reelColumn.Size = UDim2.new(0.43, 0, 1, 0)
+		self._reelViewport.Position = UDim2.fromOffset(14, 44)
+		self._reelViewport.Size = UDim2.new(1, -28, 1, -140)
+		self._reelStatus.Position = UDim2.new(0, 14, 1, -88)
+		self._reelStatus.Size = UDim2.new(1, -28, 0, 40)
+		self._reelStatus.TextSize = 12
+		self._reelStatus.ZIndex = 1
+		self._skipButton.AnchorPoint = Vector2.new(0.5, 1)
+		self._skipButton.Position = UDim2.new(0.5, 0, 1, -11)
+		self._skipButton.Size = UDim2.fromOffset(184, 48)
+		self._skipButton.TextSize = 16
 		self._detailColumn.Position = UDim2.new(0.7, 0, 0, 0)
 		self._detailColumn.Size = UDim2.new(0.3, 0, 1, 0)
 		self._detailOdds.Position = UDim2.fromOffset(14, 162)
@@ -551,25 +709,103 @@ function RecoveryUIController:_applyLayout()
 		self._detailRisks.Size = UDim2.new(1, -28, 0, 76)
 		self._detailGuarantee.Position = UDim2.fromOffset(14, 370)
 		self._detailGuarantee.Size = UDim2.new(1, -28, 0, 86)
+		self._bottomInfo.Position = UDim2.fromOffset(20, 16)
+		self._bottomInfo.Size = UDim2.new(0.54, -24, 0, 28)
+		self._bottomInfo.TextSize = 13
+		self._cost.Position = UDim2.fromOffset(20, 49)
+		self._cost.Size = UDim2.new(0.54, -24, 0, 34)
+		self._cost.TextSize = 12
+		self._activate.Position = UDim2.new(1, -18, 0.5, 0)
+		self._activate.Size = UDim2.new(0.42, 0, 0, 68)
+		self._activate.TextSize = 17
 	end
 	self._compact = narrow
 	self:_layoutSourceButtons(narrow)
-	local compactWidth = math.min(720, viewport.X - 20)
-	local dispositionHeight = math.min(390, viewport.Y - 20)
-	self._disposition.Size = UDim2.fromOffset(compactWidth, dispositionHeight)
-	self._dispositionViewport.Visible = compactWidth >= 620 and dispositionHeight >= 330
-	if self._dispositionViewport.Visible then
-		local previewHeight = math.max(150, dispositionHeight - 174)
-		self._dispositionViewport.Size = UDim2.fromOffset(276, previewHeight)
-		self._dispositionDetail.Position = UDim2.fromOffset(318, 66)
-		self._dispositionDetail.Size = UDim2.new(1, -340, 0, previewHeight)
+
+	self._disposition.Size = UDim2.fromOffset(layout.dispositionWidth, layout.dispositionHeight)
+	self._disposition.Position = UDim2.fromScale(0.5, 0.5)
+	self._dispositionViewport.Visible = layout.dispositionPreviewVisible
+	local dispositionTop = if narrow then 54 else 58
+	if layout.dispositionPreviewVisible then
+		self._dispositionViewport.Position = UDim2.fromOffset(18, dispositionTop)
+		self._dispositionViewport.Size = UDim2.fromOffset(layout.dispositionPreviewWidth, layout.dispositionContentHeight)
+		self._dispositionSummary.Position = UDim2.fromOffset(layout.dispositionPreviewWidth + 32, dispositionTop)
+		self._dispositionSummary.Size = UDim2.new(1, -(layout.dispositionPreviewWidth + 50), 0, layout.dispositionContentHeight)
 	else
-		self._dispositionDetail.Position = UDim2.fromOffset(22, 62)
-		self._dispositionDetail.Size = UDim2.new(1, -44, 1, -166)
+		self._dispositionSummary.Position = UDim2.fromOffset(18, dispositionTop)
+		self._dispositionSummary.Size = UDim2.new(1, -36, 0, layout.dispositionContentHeight)
 	end
+	if narrow then
+		self._dispositionTitle.Position = UDim2.fromOffset(18, 9)
+		self._dispositionTitle.Size = UDim2.new(1, -36, 0, 27)
+		self._dispositionTitle.TextSize = 18
+		self._dispositionKicker.Position = UDim2.fromOffset(18, 32)
+		self._dispositionKicker.Size = UDim2.new(1, -36, 0, 17)
+		self._dispositionKicker.TextSize = 9
+		self._dispositionName.Position = UDim2.fromOffset(14, 7)
+		self._dispositionName.Size = UDim2.new(1, -28, 0, 25)
+		self._dispositionName.TextSize = 18
+		self._dispositionMeta.Position = UDim2.fromOffset(14, 31)
+		self._dispositionMeta.Size = UDim2.new(1, -28, 0, 27)
+		self._dispositionMeta.TextSize = 10
+		local split = 0.52
+		local estimateCaption = self._dispositionSummary.EstimateCaption :: TextLabel
+		local offerCaption = self._dispositionSummary.OfferCaption :: TextLabel
+		estimateCaption.Position = UDim2.fromOffset(14, 62)
+		estimateCaption.Size = UDim2.new(split, -20, 0, 16)
+		estimateCaption.TextSize = 9
+		self._dispositionEstimate.Position = UDim2.fromOffset(14, 77)
+		self._dispositionEstimate.Size = UDim2.new(split, -20, 0, 27)
+		self._dispositionEstimate.TextSize = 17
+		offerCaption.Position = UDim2.new(split, 0, 0, 62)
+		offerCaption.Size = UDim2.new(1 - split, -14, 0, 16)
+		offerCaption.TextSize = 9
+		self._dispositionOffer.Position = UDim2.new(split, 0, 0, 77)
+		self._dispositionOffer.Size = UDim2.new(1 - split, -14, 0, 27)
+		self._dispositionOffer.TextSize = 17
+		self._dispositionStorage.Position = UDim2.fromOffset(14, 110)
+		self._dispositionStorage.Size = UDim2.new(1, -28, 0, 24)
+		self._dispositionStorage.TextSize = 10
+	else
+		self._dispositionTitle.Position = UDim2.fromOffset(18, 13)
+		self._dispositionTitle.Size = UDim2.new(1, -36, 0, 34)
+		self._dispositionTitle.TextSize = 21
+		self._dispositionKicker.Position = UDim2.fromOffset(18, 38)
+		self._dispositionKicker.Size = UDim2.new(1, -36, 0, 18)
+		self._dispositionKicker.TextSize = 10
+		self._dispositionName.Position = UDim2.fromOffset(16, 10)
+		self._dispositionName.Size = UDim2.new(1, -32, 0, 32)
+		self._dispositionName.TextSize = 22
+		self._dispositionMeta.Position = UDim2.fromOffset(16, 40)
+		self._dispositionMeta.Size = UDim2.new(1, -32, 0, 34)
+		self._dispositionMeta.TextSize = 11
+		local estimateCaption = self._dispositionSummary.EstimateCaption :: TextLabel
+		local offerCaption = self._dispositionSummary.OfferCaption :: TextLabel
+		estimateCaption.Position = UDim2.fromOffset(16, 82)
+		estimateCaption.Size = UDim2.new(1, -32, 0, 18)
+		estimateCaption.TextSize = 10
+		self._dispositionEstimate.Position = UDim2.fromOffset(16, 99)
+		self._dispositionEstimate.Size = UDim2.new(1, -32, 0, 32)
+		self._dispositionEstimate.TextSize = 21
+		offerCaption.Position = UDim2.fromOffset(16, 139)
+		offerCaption.Size = UDim2.new(1, -32, 0, 18)
+		offerCaption.TextSize = 10
+		self._dispositionOffer.Position = UDim2.fromOffset(16, 156)
+		self._dispositionOffer.Size = UDim2.new(1, -32, 0, 30)
+		self._dispositionOffer.TextSize = 18
+		self._dispositionStorage.Position = UDim2.fromOffset(16, 199)
+		self._dispositionStorage.Size = UDim2.new(1, -32, 0, 28)
+		self._dispositionStorage.TextSize = 11
+	end
+	self._storeButton.Position = UDim2.new(0, 18, 1, -(layout.dispositionButtonHeight + 12))
+	self._storeButton.Size = UDim2.new(0.5, -27, 0, layout.dispositionButtonHeight)
+	self._quickSellButton.Position = UDim2.new(1, -18, 1, -(layout.dispositionButtonHeight + 12))
+	self._quickSellButton.Size = UDim2.new(0.5, -27, 0, layout.dispositionButtonHeight)
+	self._storeButton.TextSize = if narrow then 15 else 16
+	self._quickSellButton.TextSize = if narrow then 15 else 16
 	self._upgradePanel.Size = UDim2.fromOffset(math.min(560, viewport.X - 20), math.min(290, viewport.Y - 20))
 	self._toast.Size = UDim2.fromOffset(math.min(600, viewport.X - 24), 64)
-	self._toast.Position = UDim2.new(0.5, 0, 1, -92)
+	self._toast.Position = UDim2.new(0.5, 0, 1, if narrow then -18 else -24)
 end
 
 function RecoveryUIController:_buildSources(sources: {any})
@@ -675,6 +911,8 @@ function RecoveryUIController:setState(state: any)
 end
 
 function RecoveryUIController:openTerminal(state: any)
+	self._terminalMode = if state.presentation.stage == "Idle" then "Choice" else "Reveal"
+	self:_applyLayout()
 	self:setState(state)
 	self._modal.Visible = true
 	self._objectivePanel.Visible = false
@@ -723,6 +961,7 @@ function RecoveryUIController:_createReelCards(target: any)
 	end
 	table.insert(candidates, target)
 	local cardWidth = 178
+	local footerHeight = if self._compact then 38 else 60
 	self._reelTrack.Size = UDim2.new(0, #candidates * cardWidth, 1, -16)
 	for index, family in candidates do
 		local card = frame(self._reelTrack, "CandidateCard", Colors.PanelRaised, 0)
@@ -734,21 +973,23 @@ function RecoveryUIController:_createReelCards(target: any)
 		local preview = Instance.new("ViewportFrame")
 		preview.Name = "VehiclePreview"
 		preview.Position = UDim2.fromOffset(6, 6)
-		preview.Size = UDim2.new(1, -12, 1, -60)
+		preview.Size = UDim2.new(1, -12, 1, -footerHeight)
 		preview.BorderSizePixel = 0
 		preview.ZIndex = 8
 		preview.Parent = card
-		VehicleViewportRenderer.render(preview, family, nil)
+		VehicleViewportRenderer.render(preview, family, nil, { showStage = false })
 		corner(preview, InterfaceTokens.Radii.Small)
 		local name = label(card, "Name", string.upper(family.displayName), 11, Colors.Paper, Fonts.Heading)
-		name.Position = UDim2.new(0, 8, 1, -52)
+		name.Position = UDim2.new(0, 8, 1, if self._compact then -35 else -52)
 		name.Size = UDim2.new(1, -16, 0, 20)
 		name.TextXAlignment = Enum.TextXAlignment.Center
+		name.TextSize = if self._compact then 10 else 11
 		name.ZIndex = 8
 		local prototype = label(card, "Prototype", "PROTOTYPE VISUAL FAMILY", 8, Colors.Muted, Fonts.Technical)
 		prototype.Position = UDim2.new(0, 5, 1, -28)
 		prototype.Size = UDim2.new(1, -10, 0, 18)
 		prototype.TextXAlignment = Enum.TextXAlignment.Center
+		prototype.Visible = not self._compact
 		prototype.ZIndex = 8
 	end
 	return #candidates, cardWidth
@@ -756,12 +997,9 @@ end
 
 function RecoveryUIController:startReel(commit: any, duration: number, reducedMotion: boolean)
 	self._recoveryActive = true
+	self._terminalMode = "Reveal"
+	self:_applyLayout()
 	GuiService.SelectedObject = nil
-	if self._compact then
-		TweenService:Create(self._body, TweenInfo.new(InterfaceTokens.Timing.Standard, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
-			CanvasPosition = Vector2.new(0, 144),
-		}):Play()
-	end
 	self._reelGeneration += 1
 	local generation = self._reelGeneration
 	self._headerStatus.Text = "SERVER COMMITTED // REVEAL IN PROGRESS"
@@ -822,25 +1060,25 @@ function RecoveryUIController:openDisposition(state: any)
 	self._disposition.Visible = true
 	local model = RecoveryInterfaceModel.intake(state)
 	if model == nil then return end
-	VehicleViewportRenderer.render(self._dispositionViewport, intake.visualFamily, intake.conditionBandId)
-	corner(self._dispositionViewport, InterfaceTokens.Radii.Medium)
-	stroke(self._dispositionViewport, InterfaceTokens.RarityColors[intake.rarityTier] or Colors.Line, 2, 0.08)
-	self._dispositionDetail.Text = string.format(
-		"%s\n%s  ·  %s\n%s  ·  %s\n\nESTIMATED MARKET RANGE\n%s\n\nGUARANTEED OFFER\n%s\n\nPROJECT BAYS  %s",
-		model.vehicleName,
-		model.rarity,
-		model.condition,
-		model.visualFamily,
-		model.trim,
-		model.estimatedRange,
-		model.quickSell,
-		model.storageText
-	)
+	VehicleViewportRenderer.render(self._dispositionViewport, intake.visualFamily, intake.conditionBandId, { showStage = true })
+	local rarityColor = InterfaceTokens.RarityColors[intake.rarityTier] or Colors.Line
+	self._dispositionAccent.BackgroundColor3 = rarityColor
+	self._dispositionViewportStroke.Color = rarityColor
+	self._dispositionViewportStroke.Thickness = 2
+	self._dispositionViewportStroke.Transparency = 0.08
+	self._dispositionTitle.Text = "WRECK DELIVERED  ·  " .. model.rarity
+	self._dispositionName.Text = model.vehicleName
+	self._dispositionMeta.Text = string.format("%s  ·  %s\n%s  ·  %s", model.rarity, model.condition, model.visualFamily, model.trim)
+	self._dispositionMeta.TextColor3 = rarityColor
+	self._dispositionEstimate.Text = model.estimatedRange
+	self._dispositionOffer.Text = model.quickSell
+	self._dispositionStorage.Text = "PROJECT BAYS  " .. model.storageText
+	self._dispositionStorage.TextColor3 = if model.hasCapacity then Colors.TechnicalBright else Colors.Warning
 	self._storeButton.Active = model.hasCapacity
-	self._storeButton.Text = model.storeLabel
+	self._storeButton.Text = if model.hasCapacity then "KEEP AS PROJECT" else "PROJECT STORAGE FULL"
 	self._storeButton.BackgroundColor3 = if model.hasCapacity then Colors.Positive else Colors.SteelDark
 	self._storeButton.TextColor3 = if model.hasCapacity then Colors.White else Colors.Muted
-	self._quickSellButton.Text = model.sellLabel
+	self._quickSellButton.Text = "SELL FOR " .. model.quickSell
 	GuiService.SelectedObject = if usesFocusSelection()
 		then if model.hasCapacity then self._storeButton else self._quickSellButton
 		else nil
