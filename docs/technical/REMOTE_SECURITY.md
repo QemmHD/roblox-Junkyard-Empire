@@ -2,6 +2,8 @@
 
 No RemoteEvents or RemoteFunctions are created in Master Phase 1. The reusable Phase 0 contract and legacy acquisition-intent fixtures remain regression-tested, but `RemoteEndpoints` and all gameplay flags are false.
 
+The `0.4.1-collector-discovery-foundation` branch also creates no remote. `InspectionService` accepts only server-resolved actor context, an authoritative registered vehicle ID, and a semantic action definition ID. Its `DiscoveryProjectionService` establishes the redaction boundary a later endpoint may return, but endpoint construction, proximity, rate limiting, and live UI wiring remain disabled.
+
 ## Intent model
 
 Clients request intent; servers decide outcomes.

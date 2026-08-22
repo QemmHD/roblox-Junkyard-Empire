@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a server-only collector-discovery foundation on isolated branch `codex/collector-discovery-foundation` while the crane recovery PR remains draft and owner-playtest blocked.
+- Added a validated nine-fact/seven-action inspection graph, owner-authorized idempotent memory progress, exact definition-relative float metrics, and recursively frozen projections that omit all unrevealed and settlement-sensitive facts.
+- Added 79 collector-discovery checks while preserving the complete 623-check Phase 2 gate; a real local-file Studio server run passes 702/702 with zero project Output warnings/errors and no remotes.
 - Merged approved PR #3 / Master Phase 1 into `main`, then created controlled branch `codex/phase-2-wreck-pools` from merge commit `45a30a5`.
 - Added three server-only recovery source prototypes: Municipal Tow Load, Insurance Recovery, and Collector Recovery, with immutable versioned IDs and distinct cost, trim, condition, completeness, originality, rare-component, damage, history, guarantee, and planning configurations.
 - Added stable weighted selection, uniform/weighted-bucket/bimodal/truncated-normal-like float generation, compatible deterministic part generation, preliminary multidimensional valuation, and explicitly isolated RNG namespaces.

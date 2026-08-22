@@ -52,6 +52,14 @@ RecoveryResult schema v1 is the immutable award snapshot created before any futu
 
 Starter recovery costs and preliminary/quick-sell values are development planning metadata, not a production economy or persistence claim.
 
+## InspectionProgress and InspectionView
+
+InspectionProgress schema v1 is a player/vehicle/recovery-audit record containing only earned fact IDs, completed semantic action IDs, revision, and timestamps. The revision must equal the completed-action count, every completed action must satisfy its configured prerequisites, and its revealed facts must exactly match completed actions. The current implementation is server-lifetime memory only.
+
+InspectionView schema v1 is a derived, immutable projection rather than an authoritative saved item. It includes ordered unknown facts, available/locked actions, and only the currently earned vehicle/part fields. Server generation seed, guarantee state, exact internal valuation, quick-sell value, recovery cost, and undiscovered collector facts never enter the view.
+
+CollectorFloatMetrics schema v1 derives exact definition bounds, allowed range, distance from minimum, normalized float, 0-100 range percentile, absolute condition band, and an explicitly heuristic range-position rarity band. It never mutates or rounds the PartRecord's permanent `originalFloat`.
+
 ## Transaction records
 
 TransactionRecord schema v1 stores operation identity, intent/transaction definitions, actor, canonical request fingerprint, Pending/Committed/Rejected/Failed status, timestamps, safe result code, related unique items, and optional balance arithmetic. Identical retries return the cached outcome without rerunning settlement; a reused operation ID with different intent data is a conflict.
