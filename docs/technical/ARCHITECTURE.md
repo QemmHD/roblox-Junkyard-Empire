@@ -134,6 +134,17 @@ See `docs/technical/CUSTODY_JOURNAL_RECOVERY.md` for the write-ahead state model
 
 See `docs/technical/CUSTODY_STATE_HYDRATION.md` for the restart flow and reconciliation rules.
 
+## Custody snapshot repository foundation
+
+- `CustodySnapshotTypes` and `CustodySnapshotValidator` define one closed restart input that binds a baseline RecoveryResult, exact custody journal entry, exact transaction record, operation, and capture time.
+- Validation reconstructs every destination vehicle/part projection from baseline lineage plus the journal ownership events. Any float, mechanical, owner, slot, history, market-count, or transaction-fingerprint substitution fails.
+- `MemoryCustodySnapshotRepository` is bounded, append-only per operation, deep-copy/frozen on output, and permits only exact replay.
+- `MemoryCustodyJournalAdapter`, `ProvenanceLedgerService`, and `TransactionBoundary` expose read-only hydration preflights. `CustodySnapshotHydrationService` checks all three targets before applying any in-memory hydration.
+- The coordinator accepts only Pending, Committed, or explicitly recoverable Failed custody transactions, requires exact journal/ledger/recovery-service wiring, and can reconcile the restored transaction through the existing authenticated recovery path.
+- This is a memory-only restart contract. There is no DataStore adapter, startup scheduler, cross-server lock, player endpoint, currency settlement, inventory partition move, or production runtime wiring.
+
+See `docs/technical/CUSTODY_SNAPSHOT_REPOSITORY.md` for the complete snapshot matrix and hydration boundary.
+
 ## Vehicle states
 
 Candidate -> Reserved -> Acquired -> InTransit -> Stored
@@ -162,6 +173,7 @@ The client may request an action and render responsive effects. The server valid
 - `ProvenanceTypes`, `ProvenanceEventValidator`, and `ProvenanceLedgerService`
 - `CustodyWriteSetTypes`, `CustodyJournalTypes`, their validators, and `CustodyRecoveryService`
 - `CustodyRecoveryTypes`, `CustodyRecoveryOutcomeValidator`, and transaction hydration/reconciliation
+- `CustodySnapshotTypes`, `CustodySnapshotValidator`, and `CustodySnapshotHydrationService`
 - `TransactionBoundary` and `TransactionValidator`
 - `RemoteSecurityService`, `IntentSchemas`, and `RateLimits`
 - `AnalyticsDispatcher`, `AnalyticsConfig`, and `AnalyticsEventValidator`
