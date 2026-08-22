@@ -3,9 +3,11 @@
 local BuildConfig = require(script.Parent.Parent.Config.BuildConfig)
 local FeatureFlags = require(script.Parent.Parent.Config.FeatureFlags)
 local ContentRegistry = require(script.Parent.Parent.Definitions.ContentRegistry)
+local InspectionConfig = require(script.Parent.Parent.Config.InspectionConfig)
 local VehicleTypes = require(script.Parent.Parent.Types.VehicleTypes)
 local Result = require(script.Parent.Parent.Util.Result)
 local ContentRegistryValidator = require(script.Parent.ContentRegistryValidator)
+local InspectionConfigValidator = require(script.Parent.InspectionConfigValidator)
 
 local FoundationValidator = {}
 
@@ -47,6 +49,9 @@ function FoundationValidator.validate()
 	if BuildConfig.Phase == 2 and FeatureFlags.WreckProbabilityInfrastructure ~= true then
 		return Result.err("FOUNDATION_PHASE_TWO_FLAGS", "error.foundation.phase_two_flags")
 	end
+	if FeatureFlags.CollectorDiscoveryInfrastructure ~= true then
+		return Result.err("FOUNDATION_DISCOVERY_FLAGS", "error.foundation.discovery_flags")
+	end
 
 	for _, flagName in deferredFlags do
 		if FeatureFlags[flagName] ~= false then
@@ -58,6 +63,8 @@ function FoundationValidator.validate()
 	if not contentValidation.ok then
 		return contentValidation
 	end
+	local inspectionValidation = InspectionConfigValidator.validate(InspectionConfig)
+	if not inspectionValidation.ok then return inspectionValidation end
 
 	if not VehicleTypes.canTransition("Candidate", "Reserved") then
 		return Result.err("FOUNDATION_TRANSITION_MISSING", "error.foundation.transition_missing")
