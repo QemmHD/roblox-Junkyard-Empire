@@ -23,6 +23,7 @@ local atomicCustodyTestCount = 0
 local custodyJournalRecoveryTestCount = 0
 local custodyStateHydrationTestCount = 0
 local custodySnapshotTestCount = 0
+local custodyStartupRecoveryTestCount = 0
 if BuildConfig.DebugEnabled then
 	local FoundationContractTest = require(script.Parent.Tests.FoundationContractTest)
 	local PhaseZeroContractTest = require(script.Parent.Tests.PhaseZeroContractTest)
@@ -35,6 +36,7 @@ if BuildConfig.DebugEnabled then
 	local CustodyJournalRecoveryTest = require(script.Parent.Tests.CustodyJournalRecoveryTest)
 	local CustodyStateHydrationTest = require(script.Parent.Tests.CustodyStateHydrationTest)
 	local CustodySnapshotRepositoryTest = require(script.Parent.Tests.CustodySnapshotRepositoryTest)
+	local CustodyStartupRecoveryPlannerTest = require(script.Parent.Tests.CustodyStartupRecoveryPlannerTest)
 	baselineTestCount = FoundationContractTest.run()
 	contractTestCount = PhaseZeroContractTest.run()
 	phaseOneTestCount = PhaseOneCoreLoopTest.run()
@@ -46,11 +48,12 @@ if BuildConfig.DebugEnabled then
 	custodyJournalRecoveryTestCount = CustodyJournalRecoveryTest.run()
 	custodyStateHydrationTestCount = CustodyStateHydrationTest.run()
 	custodySnapshotTestCount = CustodySnapshotRepositoryTest.run()
-	testCount = baselineTestCount + contractTestCount + phaseOneTestCount + masterFoundationTestCount + phaseTwoTestCount + collectorDiscoveryTestCount + provenanceLedgerTestCount + atomicCustodyTestCount + custodyJournalRecoveryTestCount + custodyStateHydrationTestCount + custodySnapshotTestCount
+	custodyStartupRecoveryTestCount = CustodyStartupRecoveryPlannerTest.run()
+	testCount = baselineTestCount + contractTestCount + phaseOneTestCount + masterFoundationTestCount + phaseTwoTestCount + collectorDiscoveryTestCount + provenanceLedgerTestCount + atomicCustodyTestCount + custodyJournalRecoveryTestCount + custodyStateHydrationTestCount + custodySnapshotTestCount + custodyStartupRecoveryTestCount
 end
 
 print(string.format(
-	"[JunkyardEmpire] Runtime ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d phaseOneTests=%d masterFoundationTests=%d phaseTwoTests=%d collectorDiscoveryTests=%d provenanceLedgerTests=%d atomicCustodyTests=%d custodyJournalRecoveryTests=%d custodyStateHydrationTests=%d custodySnapshotTests=%d tests=%d",
+	"[JunkyardEmpire] Runtime ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d phaseOneTests=%d masterFoundationTests=%d phaseTwoTests=%d collectorDiscoveryTests=%d provenanceLedgerTests=%d atomicCustodyTests=%d custodyJournalRecoveryTests=%d custodyStateHydrationTests=%d custodySnapshotTests=%d custodyStartupRecoveryTests=%d tests=%d",
 	BuildConfig.Environment,
 	BuildConfig.BuildVersion,
 	BuildConfig.SchemaVersion,
@@ -66,5 +69,6 @@ print(string.format(
 	custodyJournalRecoveryTestCount,
 	custodyStateHydrationTestCount,
 	custodySnapshotTestCount,
+	custodyStartupRecoveryTestCount,
 	testCount
 ))

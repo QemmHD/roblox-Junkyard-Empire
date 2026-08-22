@@ -14,6 +14,8 @@ The `0.4.5-custody-state-hydration` branch also creates no remote. Transaction h
 
 The `0.4.6-custody-snapshot-repository` branch also creates no remote. Snapshot save/load, baseline lineage hydration, journal hydration, transaction hydration, and recovery coordination are server-only persistence-boundary operations. A client cannot supply a snapshot, baseline record, event, transaction record, recovered owner, float, part set, or capture timestamp.
 
+The `0.4.7-custody-startup-recovery` branch also creates no remote. Snapshot enumeration, run IDs, retry classification, attempt counts, quarantine decisions, recovery reports, and planner clocks are server-owned. A client cannot trigger a planner run, select or reorder operations, reset attempts/quarantine, or submit recovery diagnostics.
+
 ## Intent model
 
 Clients request intent; servers decide outcomes.

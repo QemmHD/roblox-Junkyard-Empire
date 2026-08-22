@@ -102,3 +102,5 @@ Split or recovery-disabled wiring fails construction. No client entry point or R
 `CustodySnapshotInfrastructure` enables only memory-domain validation. `Persistence`, `RemoteEndpoints`, acquisition, economy mutation, analytics dispatch, monetization, and multiplayer economy remain false.
 
 The next persistence phase still needs a production record repository, profile/session ownership, consistent snapshot capture, DataStore retries, startup enumeration, retry/backoff scheduling, quarantine and observability, cross-owner partition settlement, backup/recovery policy, migration, and load testing. Nothing in this slice authorizes live valuable-item movement.
+
+The descendant `0.4.7-custody-startup-recovery` slice adds bounded memory-only enumeration, fair orchestration, retry accounting, quarantine, and validated reports around this repository. It does not enable automatic startup execution or durable storage; see `docs/technical/CUSTODY_STARTUP_RECOVERY_PLANNER.md`.

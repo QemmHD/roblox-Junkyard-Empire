@@ -70,6 +70,20 @@ function MemoryCustodySnapshotRepository:load(operationId: string)
 	return protected(snapshot)
 end
 
+function MemoryCustodySnapshotRepository:listOperationIds()
+	local operationIds = {}
+	for operationId, snapshot in self._snapshots do
+		if not Id.isOperationId(operationId) then
+			return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.custody_snapshot.index")
+		end
+		local validation = CustodySnapshotValidator.validate(snapshot)
+		if not validation.ok then return validation end
+		table.insert(operationIds, operationId)
+	end
+	table.sort(operationIds)
+	return protected(operationIds)
+end
+
 function MemoryCustodySnapshotRepository:count(): number
 	return self._count
 end
