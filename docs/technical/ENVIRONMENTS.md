@@ -10,9 +10,9 @@
 - Real persistence: disabled
 - Commerce: disabled
 - Public-release approval: not granted
-- Current creator type: User (`CreatorId 4951704620`), verified August 22, 2026
+- Current creator type: Group (`CreatorId 1072194538`), verified August 22, 2026
 
-The place is now published, but publication alone does not make it staging or production. It remains development-only. The approved target is a dedicated owner-controlled Roblox Community/Group, but the current live metadata proves the transfer has not completed.
+The place is now group-owned and published, but publication alone does not make it staging or production. It remains development-only with Game ID `10751983634` and Place ID `80302317643422` unchanged after transfer.
 
 ## Development
 

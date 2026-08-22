@@ -5,7 +5,7 @@ Phase 0 is the exact earliest development phase. Its purpose is to ensure the pr
 ## Ownership and accounts - owner action required
 
 - [x] Approve a dedicated owner-controlled Roblox community/group as the target owner.
-- [ ] Verify the exact community/group and completed experience transfer; current Studio metadata still reports User ownership.
+- [x] Verify the completed experience transfer: `Enum.CreatorType.Group`, CreatorId `1072194538`.
 - [ ] Verify owner email, two-factor authentication, recovery methods, and backup ownership plan.
 - [ ] Define least-privilege roles for builds, assets, data, analytics, revenue, publishing, and moderation.
 - [x] Confirm Git hosting ownership and private remote backup (`QemmHD/junkyard-empire`).
@@ -55,4 +55,4 @@ Phase 0 is the exact earliest development phase. Its purpose is to ensure the pr
 
 ## Phase 0 exit gate
 
-The code and repository gates are complete. Phase 1 remains blocked until the owner verifies account recovery/security and the exact Roblox community/group ownership transfer. Physical staging/production creation is intentionally deferred until real persistence, commerce, migration, or release-candidate testing makes it valuable.
+The critical Phase 0 gate passed on August 22, 2026. Group ownership, remote backup, approvals, deterministic synchronization, feature locks, and the clean 103-test Studio server run are verified. Physical staging/production creation remains intentionally deferred until real persistence, commerce, migration, or release-candidate testing makes it valuable.
