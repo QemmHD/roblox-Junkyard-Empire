@@ -4,9 +4,9 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Phase 1 - Master Foundation.
+Phase 2 - Wreck Pools and Recovery Probability Foundation.
 
-Phase 0 and the earlier bounded core-domain prototype are preserved in `main`. The current controlled branch implements the superseding master roadmap's foundation only: typed vehicle/part definitions, schema-versioned unique instances, authoritative IDs, deterministic RNG streams, migration-ready persistence interfaces, and idempotent transaction records. Every gameplay feature flag is disabled. No terminal, crane, part rolling, map, repair, disposition, real persistence, analytics sink, commerce, or remote endpoint runs in this build.
+Phase 0, the bounded core-domain prototype, and all 481 Master Phase 1 checks remain preserved. The current controlled branch adds server-only recovery pool definitions, deterministic weighted selection and float curves, compatible part blueprints, independent rarity/condition/history axes, immutable recovery results, explicit salvage-guarantee state, preliminary valuation, replay-safe development-memory recovery commits, and gated simulation tooling. `WreckProbabilityInfrastructure` is the only new active flag. Acquisition gameplay remains disabled: no terminal, reveal, crane, client UI, remotes, map, real persistence, live economy, analytics sink, commerce, or multiplayer system runs in this build.
 
 ## Source of truth
 

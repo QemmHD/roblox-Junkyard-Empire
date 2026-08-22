@@ -65,6 +65,19 @@ Services for inventory, market, property, contracts, purchases, LiveOps, and soc
 - `TransactionBoundary` records Pending → Committed/Rejected/Failed state, blocks concurrent duplicates, rejects operation-ID reuse with a different payload, and returns the cached outcome for an identical retry.
 - The earlier `CoreLoopService` and `WreckGenerator` remain as regression-tested domain code, but `CoreDomainPrototype`, acquisition, inspection, economy mutation, and all presentation/platform flags are disabled. `PrototypeRuntime` exits without creating Workspace objects.
 
+## Phase 2 probability foundation
+
+- `WreckPoolRegistry` is server-only and contains three deeply immutable, schema-v1 pool definitions. `WreckPoolValidator` checks identity, weights, curves, probabilities, reward constraints, guarantee reachability, planning gates, and content references.
+- `WeightedSelectionService` sorts by immutable entry ID and resolves only from an explicit seed/namespace. Pool version participates in the derived seed; family, trim, vehicle float, damage, parts, history, and originality use isolated streams.
+- `FloatGenerationService` supports uniform, custom weighted-bucket, bimodal, and truncated-normal-like deterministic curves. Permanent part floats are mapped into each PartDefinition's `minFloat`/`maxFloat`; mechanical health remains a separate correlated result.
+- `PartGenerationService` decides presence, compatible definition, originality, matching identity, permanent float/wear, mechanical health, and rare factory-variant status per physical slot. No client input enters the roll.
+- `RecoveryRollService` creates a planning blueprint. `RecoveryGenerationService` materializes a schema-valid InTransit VehicleRecord plus installed PartRecords and commits them into a deeply frozen schema-v1 RecoveryResult.
+- `SalvageGuaranteeService` owns explicit pool counters and auditable directives. Rare-tier guarantees filter only family/trim eligibility; history, condition, and component rarity remain independent. High-value candidate-attempt hooks exist but are not enabled in starter balance.
+- `RecoveryService` is a server-only development-memory transaction facade. It resolves seed, cost, access, balance, guarantee state, duplicate protection, and replay through the existing transaction boundary. It does not expose a remote or use real persistence.
+- `RecoverySimulationService` runs the same validated probability blueprint path at scale, measures distributions/economy percentiles, and fails when data-driven ranges are violated.
+
+See `docs/technical/WRECK_POOLS_AND_RECOVERY.md` for the exact contract and Explorer layout.
+
 ## Vehicle states
 
 Candidate -> Reserved -> Acquired -> InTransit -> Stored
