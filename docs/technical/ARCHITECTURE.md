@@ -104,7 +104,8 @@ See `docs/technical/PROVENANCE_LEDGER_FOUNDATION.md` for the exact event and cus
 - `CustodyConfig` owns the reversible allowlist of vehicle states eligible for a custody settlement.
 - `CustodyTransferService` validates the closed server request and routes the complete authoritative bundle through `TransactionBoundary`.
 - The transaction fingerprint includes an exact set of installed part IDs; replay cannot silently substitute a different bundle.
-- `ProvenanceLedgerService` fingerprints registered immutable identity, stages all vehicle/part projections and events, reserves batch event IDs, invokes one optional atomic sink, then commits every entity.
+- `CustodyWriteSetTypes` and `CustodyWriteSetValidator` define and independently validate one closed atomic persistence payload.
+- `ProvenanceLedgerService` fingerprints registered immutable identity, stages all vehicle/part projections and events, validates the complete write set, reserves batch event IDs, invokes one optional atomic sink, then commits every entity.
 - Missing parts, float/matching/origin substitution, stale owner/history, wrong locks/states, sink failure, capacity exhaustion, or ID collision fail before any custody change.
 - No sale, economy, endpoint, persistent store, trade, auction, or runtime wiring is enabled.
 

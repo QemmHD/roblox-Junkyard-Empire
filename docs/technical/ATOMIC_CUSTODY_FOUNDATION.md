@@ -9,6 +9,10 @@ ReplicatedStorage
   Shared
     Config
       CustodyConfig
+    Types
+      CustodyWriteSetTypes
+    Validation
+      CustodyWriteSetValidator
 
 ServerScriptService
   Server
@@ -53,7 +57,9 @@ The transaction fingerprint includes vehicle ID, expected/current owner, destina
 
 `ProvenanceLedgerService` stages all vehicle/part events before mutating its indexes. Event IDs are reserved across the batch so an intra-bundle collision fails before commit. Capacity, stale owner/history, invalid state, malformed record, immutable-identity substitution, or missing part also fails before commit.
 
-A batch persistence hook receives one recursively frozen set of all staged events and projected records while the in-memory ledger is still unchanged. The ledger commits only if that hook succeeds. A legacy per-event sink cannot be used for bundle settlement because it could acknowledge only part of the transfer.
+A schema-v1 `CustodyWriteSet` contains the operation/actor/custody transition, vehicle ID, complete projected vehicle/part records, all ownership events, and the maximum prepared timestamp. `CustodyWriteSetValidator` independently proves its closed shape, exact bundle membership, event-to-record history links, owner consistency, timestamps, cleared locks, and transfer state.
+
+A batch persistence hook receives one recursively frozen validated write set while the in-memory ledger is still unchanged. The ledger commits only if that hook succeeds. A legacy per-event sink cannot be used for bundle settlement because it could acknowledge only part of the transfer.
 
 ## Server/client boundary
 

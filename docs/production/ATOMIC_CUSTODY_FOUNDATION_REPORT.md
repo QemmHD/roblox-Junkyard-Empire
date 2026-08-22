@@ -8,7 +8,7 @@ Branch: `codex/atomic-custody-foundation`
 
 Base: `a82fd3df15b39a21978e4736c15d015e3bd8682c` (`codex/provenance-ledger-foundation`, draft PR #8)
 
-Implementation commit: `773c62ce67261336ce4b6d510a839e83a5042013`
+Implementation commits: `773c62ce67261336ce4b6d510a839e83a5042013`, `59bbd5ceb639b86447c45ecdaba76e0b649a813d`
 
 Status: **TECHNICAL PASS - DRAFT/UNMERGED**
 
@@ -23,7 +23,8 @@ Ensure a future vehicle sale or transfer cannot change vehicle custody while lea
 - Transaction fingerprint containing the exact server-resolved installed-part set.
 - Exact vehicle/slot/part completeness checks and duplicate/unrelated part rejection.
 - Batch staging for all ownership events and projected records before any ledger mutation.
-- Optional one-call atomic batch sink with frozen pre-commit write set.
+- Schema-v1 closed custody write set plus independent cross-record/event validator.
+- Optional one-call atomic batch sink with one frozen validated pre-commit write set.
 - Exact replay, changed-owner/changed-bundle conflict, and current-owner authorization.
 - Global event-ID reservation across each bundle.
 - Operation lock conflict checks and matching-lock release on successful settlement.
@@ -39,14 +40,14 @@ Ensure a future vehicle sale or transfer cannot change vehicle custody while lea
 - Preserved Phase 2 wreck pools: 142/142.
 - Preserved collector discovery: 79/79.
 - Provenance ledger checks: 86/86.
-- New atomic custody checks: 148/148.
-- Total real local-file Studio server checks: **936/936**.
+- New atomic custody checks: 154/154.
+- Total real local-file Studio server checks: **942/942**.
 - Phase 2 simulations: all three 100,000-recovery gates passed unchanged.
 - Creator Output: expected simulation and runtime-ready lines; zero project warnings/errors.
 - Rojo build: passed.
 - Rojo sourcemap: passed.
-- Generated place SHA-256: `260F8F0E857FD1F8D5B0AE158E48AB3103A7C13730C1294A2A3CE626B1EADF7F`.
-- Filesystem/generated-place source mapping: 104/104 Luau scripts.
+- Generated place SHA-256: `84AE47E134659B24B0EFAF3AB6E9F6B24FCA3FF29B946BE43788D2ECFAD8E309`.
+- Filesystem/generated-place source mapping: 106/106 Luau scripts.
 - Generated RemoteEvents/RemoteFunctions: 0/0.
 - Saved Workspace source nodes: 0.
 - Git whitespace, DataStore, commerce, remote construction, unsafe loader, numeric require, outbound-post, secret, and TODO/bypass scans: clean.
@@ -64,6 +65,7 @@ The validation used a Rojo-generated local `.rbxlx`. Nothing was published, and 
 - Changed target owner or changed part membership reusing an operation conflicts.
 - Event-ID collision, history capacity, batch sink failure, and legacy non-atomic sink all leave every history unchanged.
 - The accepted batch sink sees one frozen pre-commit write set.
+- Unknown economic fields, detached history references, inconsistent destination owners, and missing projections invalidate the write set itself.
 - Successful settlement releases matching locks and preserves OriginalFloat, wear identity, matching numbers, and installation links.
 
 ## Scope locks and limitations

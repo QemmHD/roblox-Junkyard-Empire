@@ -62,7 +62,7 @@ A valid chain begins with creation, preserves entity identity, uses unique event
 
 ## Atomic custody bundle
 
-Vehicle custody and installed-part custody form one write set. The schema-v1 transaction request stores vehicle ID, current/destination owner, and a server-resolved set of every installed part ID in its fingerprint. All corresponding schema-v1 ownership events and schema-v2 record projections validate before any in-memory ledger state changes.
+Vehicle custody and installed-part custody form one schema-v1 CustodyWriteSet. The transaction request stores vehicle ID, current/destination owner, and a server-resolved set of every installed part ID in its fingerprint. The closed write set stores all corresponding schema-v1 ownership events and schema-v2 record projections; a cross-record validator proves links, owner consistency, cleared locks, and exact bundle membership before any in-memory ledger state changes.
 
 The bundle rejects missing, duplicate, unrelated, stale, locked-by-another-operation, terminal-state, or immutable-identity-substituted records. A matching operation lock is released only in the successful projected result. This remains memory-only infrastructure; it is not a real sale, escrow, or persistence implementation.
 
