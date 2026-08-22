@@ -75,6 +75,7 @@ function CustodyWriteSetValidator.validate(writeSet: any)
 	end
 
 	local eventsByEntityId = {}
+	local seenEventIds = {}
 	local maximumRecordedAt = 0
 	for _, event in writeSet.events do
 		local eventValidation = ProvenanceEventValidator.validate(event)
@@ -85,10 +86,12 @@ function CustodyWriteSetValidator.validate(writeSet: any)
 			or event.ownerUserIdBefore ~= writeSet.ownerUserIdBefore
 			or event.ownerUserIdAfter ~= writeSet.ownerUserIdAfter
 			or event.recordedAt > writeSet.preparedAt
+			or seenEventIds[event.eventId]
 			or eventsByEntityId[event.entityId] ~= nil then
 			return Result.err(ErrorCodes.CONFLICT, "error.custody_write_set.event")
 		end
 		eventsByEntityId[event.entityId] = event
+		seenEventIds[event.eventId] = true
 		maximumRecordedAt = math.max(maximumRecordedAt, event.recordedAt)
 	end
 	if maximumRecordedAt ~= writeSet.preparedAt then

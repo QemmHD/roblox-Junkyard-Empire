@@ -14,6 +14,7 @@ local Id = require(Shared.Util.Id)
 local Result = require(Shared.Util.Result)
 local ValueValidator = require(Shared.Validation.ValueValidator)
 local PartRecordValidator = require(Shared.Validation.PartRecordValidator)
+local CustodyJournalValidator = require(Shared.Validation.CustodyJournalValidator)
 local CustodyWriteSetValidator = require(Shared.Validation.CustodyWriteSetValidator)
 local ProvenanceEventValidator = require(Shared.Validation.ProvenanceEventValidator)
 local RecoveryResultValidator = require(Shared.Validation.RecoveryResultValidator)
@@ -165,7 +166,19 @@ function ProvenanceLedgerService.new(options: any?)
 	self._clock = options and options.clock or os.time
 	self._eventIdFactory = options and options.eventIdFactory or IdService.newHistoryEventId
 	self._onAppend = options and options.onAppend or nil
-	self._onAppendBatch = options and options.onAppendBatch or nil
+	self._custodyJournal = options and options.custodyJournal or nil
+	assert(self._custodyJournal == nil
+		or (type(self._custodyJournal.stage) == "function"
+			and type(self._custodyJournal.get) == "function"
+			and type(self._custodyJournal.markCommitted) == "function"), "valid custodyJournal required")
+	assert(self._custodyJournal == nil or not (options and options.onAppendBatch), "custodyJournal and onAppendBatch are mutually exclusive")
+	if self._custodyJournal then
+		self._onAppendBatch = function(writeSet)
+			return self._custodyJournal:stage(writeSet)
+		end
+	else
+		self._onAppendBatch = options and options.onAppendBatch or nil
+	end
 	self._entities = {}
 	self._eventsById = {}
 	self._operations = {}
@@ -604,10 +617,133 @@ function ProvenanceLedgerService:appendOwnershipBundle(vehicleRecord: any, partR
 			if not sinkOk or accepted == false then
 				return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.batch_sink")
 			end
+			if type(accepted) == "table" and accepted.ok == false then return accepted end
 		end
 		for _, plan in plans do self:_commitPrepared(plan) end
 	end
+	if self._custodyJournal then
+		local committed = self._custodyJournal:markCommitted(writeSet.operationId, writeSet)
+		if not committed.ok then return committed end
+	end
 	return success(writeSet, replayedCount == #plans)
+end
+
+function ProvenanceLedgerService:applyCustodyWriteSet(writeSet: any)
+	local validation = CustodyWriteSetValidator.validate(writeSet)
+	if not validation.ok then return validation end
+	if self._custodyJournal == nil or type(self._custodyJournal.get) ~= "function" then
+		return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.custody_journal_required")
+	end
+	local journalEntry = self._custodyJournal:get(writeSet.operationId)
+	if not journalEntry.ok then return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.custody_journal_missing") end
+	local journalValidation = CustodyJournalValidator.validate(journalEntry.value)
+	if not journalValidation.ok then return journalValidation end
+	if canonical(journalEntry.value.writeSet) ~= canonical(writeSet) then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.custody_journal_mismatch")
+	end
+
+	local recordsById = { [writeSet.vehicleRecord.uid] = writeSet.vehicleRecord }
+	for _, partRecord in writeSet.partRecords do recordsById[partRecord.uid] = partRecord end
+	local plans = {}
+	local appliedCount = 0
+	for _, event in writeSet.events do
+		local record = recordsById[event.entityId]
+		if record == nil then return Result.err(ErrorCodes.CONFLICT, "error.provenance.recovery_record") end
+		local identity = recordIdentity(record)
+		if not identity.ok then return identity end
+		local key = entityKey(identity.value.entityType, identity.value.entityId)
+		local state = self._entities[key]
+		if state == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.provenance.recovery_entity") end
+		if immutableRecordFingerprint(record, identity.value.entityType) ~= state.immutableRecordFingerprint then
+			return Result.err(ErrorCodes.CONFLICT, "error.provenance.immutable_identity")
+		end
+		local input = {
+			operationId = writeSet.operationId,
+			eventDefinitionId = ProvenanceTypes.EventDefinitionIds.OwnershipTransferred,
+			actorUserId = writeSet.actorUserId,
+			expectedOwnerUserId = writeSet.ownerUserIdBefore,
+			newOwnerUserId = writeSet.ownerUserIdAfter,
+		}
+		local operationKey = writeSet.operationId .. ":" .. key .. ":" .. input.eventDefinitionId
+		local requestFingerprint = canonical({
+			entityType = identity.value.entityType,
+			entityId = identity.value.entityId,
+			eventDefinitionId = input.eventDefinitionId,
+			actorUserId = input.actorUserId,
+			expectedOwnerUserId = input.expectedOwnerUserId,
+			newOwnerUserId = input.newOwnerUserId,
+			discoveryDefinitionId = nil,
+		})
+		local previousOperation = self._operations[operationKey]
+		if previousOperation ~= nil and previousOperation.requestFingerprint ~= requestFingerprint then
+			return Result.err(ErrorCodes.CONFLICT, "error.provenance.operation_reused")
+		end
+		local existingEvent = self._eventsById[event.eventId]
+		if existingEvent ~= nil then
+			local expectedOutcome = { event = event, record = record }
+			if canonical(existingEvent) ~= canonical(event)
+				or state.ownerUserId ~= writeSet.ownerUserIdAfter
+				or state.historyEventIds[#state.historyEventIds] ~= event.eventId
+				or not historyIdsMatch(identity.value.historyEventIds, state.historyEventIds)
+				or (previousOperation ~= nil and canonical(previousOperation.outcome) ~= canonical(expectedOutcome)) then
+				return Result.err(ErrorCodes.CONFLICT, "error.provenance.recovery_applied_mismatch")
+			end
+			appliedCount += 1
+			table.insert(plans, {
+				applied = true,
+				operationKey = operationKey,
+				requestFingerprint = requestFingerprint,
+				outcome = expectedOutcome,
+			})
+		else
+			if previousOperation ~= nil then
+				return Result.err(ErrorCodes.CONFLICT, "error.provenance.recovery_operation_without_event")
+			end
+			if state.ownerUserId ~= writeSet.ownerUserIdBefore
+				or state.historyEventIds[#state.historyEventIds] ~= event.previousEventId
+				or event.sequence ~= #state.events + 1
+				or #state.events >= self._maxEventsPerEntity
+				or #identity.value.historyEventIds ~= #state.historyEventIds + 1 then
+				return Result.err(ErrorCodes.CONFLICT, "error.provenance.recovery_precondition")
+			end
+			for index, historyEventId in state.historyEventIds do
+				if identity.value.historyEventIds[index] ~= historyEventId then
+					return Result.err(ErrorCodes.CONFLICT, "error.provenance.recovery_history")
+				end
+			end
+			if identity.value.historyEventIds[#identity.value.historyEventIds] ~= event.eventId then
+				return Result.err(ErrorCodes.CONFLICT, "error.provenance.recovery_event_link")
+			end
+			local candidateHistory = copy(state.events)
+			table.insert(candidateHistory, event)
+			local chain = ProvenanceEventValidator.validateChain(candidateHistory, state.entityType, state.entityId)
+			if not chain.ok then return chain end
+			table.insert(plans, {
+				applied = false,
+				state = state,
+				event = event,
+				record = record,
+				operationKey = operationKey,
+				requestFingerprint = requestFingerprint,
+			})
+		end
+	end
+	if appliedCount ~= 0 and appliedCount ~= #plans then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.recovery_partial")
+	end
+	if appliedCount == 0 then
+		for _, plan in plans do self:_commitPrepared(plan) end
+	else
+		for _, plan in plans do
+			if self._operations[plan.operationKey] == nil then
+				self._operations[plan.operationKey] = {
+					requestFingerprint = plan.requestFingerprint,
+					outcome = copy(plan.outcome),
+				}
+			end
+		end
+	end
+	return success(writeSet, appliedCount == #plans)
 end
 
 function ProvenanceLedgerService:getHistory(entityType: string, entityId: string)
