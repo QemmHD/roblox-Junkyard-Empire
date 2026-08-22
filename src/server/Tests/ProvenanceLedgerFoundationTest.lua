@@ -24,6 +24,7 @@ local OPERATION_DISCOVER = "op_10000000-0000-4000-8000-000000000002"
 local OPERATION_TRANSFER = "op_10000000-0000-4000-8000-000000000003"
 local OPERATION_SECOND = "op_10000000-0000-4000-8000-000000000004"
 local OPERATION_THIRD = "op_10000000-0000-4000-8000-000000000005"
+local OPERATION_TAMPER = "op_10000000-0000-4000-8000-000000000006"
 local COLLISION_EVENT_ID = "history_10000000-0000-4000-8000-000000000099"
 local LOOSE_VEHICLE_ID = "veh_10000000-0000-4000-8000-000000000096"
 local LOOSE_HISTORY_ID = "history_10000000-0000-4000-8000-000000000096"
@@ -66,8 +67,9 @@ function ProvenanceLedgerFoundationTest.run(): number
 		checks += 1
 	end
 
-	check(BuildConfig.BuildVersion == "0.4.2-provenance-ledger-foundation", "provenance build version must be explicit")
-	check(BuildConfig.FeatureFlagVersion == 6 and FeatureFlags.ProvenanceInfrastructure, "provenance infrastructure must be versioned and enabled")
+	check(BuildConfig.BuildVersion == "0.4.2-provenance-ledger-foundation"
+		or BuildConfig.BuildVersion == "0.4.3-atomic-custody-foundation", "provenance build must remain on an approved descendant")
+	check(BuildConfig.FeatureFlagVersion >= 6 and FeatureFlags.ProvenanceInfrastructure, "provenance infrastructure must remain versioned and enabled")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "remotes, persistence, and economy mutations must remain disabled")
 	check(ProvenanceConfig.Version == 1 and ProvenanceConfig.MaxEventsPerEntity == 64, "provenance bounds must be configured")
 	check(ProvenanceTypes.entityTypeForId("veh_10000000-0000-4000-8000-000000000001") == "Vehicle", "vehicle identity must classify")
@@ -227,6 +229,12 @@ function ProvenanceLedgerFoundationTest.run(): number
 	-- Part discovery preserves collector identity; installed parts cannot transfer independently.
 	local partRecord = recovery.partRecords[1]
 	local originalFloat = partRecord.originalFloat
+	local tamperedPart = copy(partRecord)
+	local partDefinition = ContentRegistry.parts[tamperedPart.definitionId]
+	tamperedPart.originalFloat = if tamperedPart.originalFloat > partDefinition.minFloat
+		then (tamperedPart.originalFloat + partDefinition.minFloat) / 2
+		else (tamperedPart.originalFloat + partDefinition.maxFloat) / 2
+	check(ledger:append(tamperedPart, discoveryInput(OPERATION_TAMPER, "inspection_collector_measurement")).code == ErrorCodes.CONFLICT, "registered permanent part identity cannot be replaced before append")
 	local partDiscovered = ledger:append(partRecord, discoveryInput(OPERATION_SECOND, "inspection_collector_measurement"))
 	check(partDiscovered.ok and partDiscovered.value.record.originalFloat == originalFloat, "part discovery must preserve exact permanent float")
 	check(partDiscovered.value.record.discovery.originalDiscovererUserId == 123, "part discovery must record original discoverer")

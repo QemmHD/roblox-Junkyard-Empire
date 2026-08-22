@@ -19,6 +19,7 @@ local masterFoundationTestCount = 0
 local phaseTwoTestCount = 0
 local collectorDiscoveryTestCount = 0
 local provenanceLedgerTestCount = 0
+local atomicCustodyTestCount = 0
 if BuildConfig.DebugEnabled then
 	local FoundationContractTest = require(script.Parent.Tests.FoundationContractTest)
 	local PhaseZeroContractTest = require(script.Parent.Tests.PhaseZeroContractTest)
@@ -27,6 +28,7 @@ if BuildConfig.DebugEnabled then
 	local PhaseTwoWreckPoolTest = require(script.Parent.Tests.PhaseTwoWreckPoolTest)
 	local CollectorDiscoveryFoundationTest = require(script.Parent.Tests.CollectorDiscoveryFoundationTest)
 	local ProvenanceLedgerFoundationTest = require(script.Parent.Tests.ProvenanceLedgerFoundationTest)
+	local AtomicCustodyFoundationTest = require(script.Parent.Tests.AtomicCustodyFoundationTest)
 	baselineTestCount = FoundationContractTest.run()
 	contractTestCount = PhaseZeroContractTest.run()
 	phaseOneTestCount = PhaseOneCoreLoopTest.run()
@@ -34,11 +36,12 @@ if BuildConfig.DebugEnabled then
 	phaseTwoTestCount = PhaseTwoWreckPoolTest.run()
 	collectorDiscoveryTestCount = CollectorDiscoveryFoundationTest.run()
 	provenanceLedgerTestCount = ProvenanceLedgerFoundationTest.run()
-	testCount = baselineTestCount + contractTestCount + phaseOneTestCount + masterFoundationTestCount + phaseTwoTestCount + collectorDiscoveryTestCount + provenanceLedgerTestCount
+	atomicCustodyTestCount = AtomicCustodyFoundationTest.run()
+	testCount = baselineTestCount + contractTestCount + phaseOneTestCount + masterFoundationTestCount + phaseTwoTestCount + collectorDiscoveryTestCount + provenanceLedgerTestCount + atomicCustodyTestCount
 end
 
 print(string.format(
-	"[JunkyardEmpire] Runtime ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d phaseOneTests=%d masterFoundationTests=%d phaseTwoTests=%d collectorDiscoveryTests=%d provenanceLedgerTests=%d tests=%d",
+	"[JunkyardEmpire] Runtime ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d phaseOneTests=%d masterFoundationTests=%d phaseTwoTests=%d collectorDiscoveryTests=%d provenanceLedgerTests=%d atomicCustodyTests=%d tests=%d",
 	BuildConfig.Environment,
 	BuildConfig.BuildVersion,
 	BuildConfig.SchemaVersion,
@@ -50,5 +53,6 @@ print(string.format(
 	phaseTwoTestCount,
 	collectorDiscoveryTestCount,
 	provenanceLedgerTestCount,
+	atomicCustodyTestCount,
 	testCount
 ))
