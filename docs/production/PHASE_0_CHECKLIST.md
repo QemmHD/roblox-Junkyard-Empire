@@ -12,7 +12,9 @@ Phase 0 is the exact earliest development phase. Its purpose is to ensure the pr
 
 ## Environments - owner action required
 
-- [ ] Create and visibly label development, staging, and production experiences/places.
+- [x] Verify the current published place as development only (`GameId 10751983634`, `PlaceId 80302317643422`).
+- [ ] Recreate/confirm the development experience under the approved community/group; current creator type is User.
+- [ ] Create and visibly label separate staging and production experiences/places.
 - [ ] Separate persistent data namespaces and environment identifiers.
 - [ ] Verify production blocks Studio API/debug grants.
 - [ ] Define test-only commerce mocks; do not use live purchases for tests.
@@ -23,8 +25,10 @@ Phase 0 is the exact earliest development phase. Its purpose is to ensure the pr
 - [x] Add product lock, architecture map, security rules, risk register, and phase gates.
 - [x] Add asset/license ledger and release-manifest template.
 - [ ] Configure a remote and protected production branch.
-- [ ] Configure the agreed Studio script-sync workflow.
-- [ ] Create the first reviewed baseline commit.
+- [x] Document filesystem authority, script mapping, and safe Studio synchronization workflow.
+- [ ] Configure the owner-approved persistent Studio script-sync tooling.
+- [x] Create the first reviewed baseline commit.
+- [x] Run a repository secret-pattern scan; no credential-like values found.
 
 ## Product lock
 
@@ -37,14 +41,16 @@ Phase 0 is the exact earliest development phase. Its purpose is to ensure the pr
 - [x] Add build/content/schema versions and conservative feature locks.
 - [x] Add structured results and explicit vehicle-state transitions.
 - [x] Mirror the initial contract modules into the development place and pass server-start checks.
-- [ ] Approve full PlayerProfile, VehicleRecord, PartRecord, and TransactionRecord schemas.
-- [ ] Define remote schemas, rate limits, operation locks, and old-profile fixtures.
+- [x] Implement versioned PlayerProfile, VehicleRecord, PartRecord, and transaction contracts with validators.
+- [x] Define stable ID conventions, remote intent schemas, rate limits, replay protection, and schema-version behavior.
+- [x] Add a memory-only persistence adapter behind a disabled feature flag.
+- [ ] Owner approves the canonical schemas, service boundaries, and remote-security contract.
 
 ## Analytics plan
 
 - [x] Define first-playable funnel and required event families.
-- [ ] Create event dictionary modules and naming validation.
-- [ ] Verify development event output before gameplay work.
+- [x] Create the foundation analytics event contract, dispatcher interface, naming/version validation, and test sink.
+- [ ] Approve the complete first-loop event dictionary before Phase 1.
 
 ## Phase 0 exit gate
 

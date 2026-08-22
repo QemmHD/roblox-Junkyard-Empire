@@ -72,3 +72,13 @@ Invalid transitions are rejected. Irreversible operations lock the record with a
 
 The client may request an action and render responsive effects. The server validates identity, ownership, state, proximity/context, price, prerequisites, quantity, time envelope, rate, and exactly-once operation status. Hidden traits and privileged definitions remain server-only until an approved reveal view is produced.
 
+## Canonical contract modules
+
+- `PlayerProfileTypes` plus server-only `PlayerProfileFactory` and `PlayerProfileValidator`
+- `VehicleRecordTypes` and `VehicleRecordValidator`
+- `PartRecordTypes` and `PartRecordValidator`
+- `TransactionBoundary` and `TransactionValidator`
+- `RemoteSecurityService`, `IntentSchemas`, and `RateLimits`
+- `AnalyticsDispatcher`, `AnalyticsConfig`, and `AnalyticsEventValidator`
+- `PersistenceContract` with a disabled memory-only test adapter
+- `ErrorCodes`, `Result`, `StructuredLogger`, and stable ID validation

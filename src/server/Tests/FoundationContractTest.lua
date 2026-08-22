@@ -42,4 +42,3 @@ function FoundationContractTest.run(): number
 end
 
 return table.freeze(FoundationContractTest)
-

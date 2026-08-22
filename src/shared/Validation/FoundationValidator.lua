@@ -9,6 +9,8 @@ local FoundationValidator = {}
 
 local deferredFlags = {
 	"Acquisition",
+	"RemoteEndpoints",
+	"AnalyticsDispatch",
 	"Inspection",
 	"Repairs",
 	"Disposition",
@@ -56,4 +58,3 @@ function FoundationValidator.validate()
 end
 
 return table.freeze(FoundationValidator)
-

@@ -10,3 +10,4 @@ Junkyard Empire treats every client as untrusted.
 
 No commerce, persistence, or public remotes are enabled in the current Phase 0 foundation slice.
 
+Future client/server endpoints must use named intent schemas, reject unknown fields, enforce per-player/action rate limits, authorize ownership/permissions, validate state and context, and route important mutations through replay-safe transaction operation IDs.

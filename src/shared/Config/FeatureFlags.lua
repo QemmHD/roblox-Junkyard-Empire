@@ -2,6 +2,8 @@
 
 local FeatureFlags = {
 	FoundationDiagnostics = true,
+	RemoteEndpoints = false,
+	AnalyticsDispatch = false,
 	Acquisition = false,
 	Inspection = false,
 	Repairs = false,
@@ -13,4 +15,3 @@ local FeatureFlags = {
 }
 
 return table.freeze(FeatureFlags)
-

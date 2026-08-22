@@ -12,17 +12,23 @@ if not validation.ok then
 end
 
 local testCount = 0
+local baselineTestCount = 0
+local contractTestCount = 0
 if BuildConfig.DebugEnabled then
 	local FoundationContractTest = require(script.Parent.Tests.FoundationContractTest)
-	testCount = FoundationContractTest.run()
+	local PhaseZeroContractTest = require(script.Parent.Tests.PhaseZeroContractTest)
+	baselineTestCount = FoundationContractTest.run()
+	contractTestCount = PhaseZeroContractTest.run()
+	testCount = baselineTestCount + contractTestCount
 end
 
 print(string.format(
-	"[JunkyardEmpire] Foundation ready | environment=%s build=%s schema=%d content=%d tests=%d",
+	"[JunkyardEmpire] Foundation ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d tests=%d",
 	BuildConfig.Environment,
 	BuildConfig.BuildVersion,
 	BuildConfig.SchemaVersion,
 	BuildConfig.ContentVersion,
+	baselineTestCount,
+	contractTestCount,
 	testCount
 ))
-

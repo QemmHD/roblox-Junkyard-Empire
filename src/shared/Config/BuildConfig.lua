@@ -2,7 +2,7 @@
 
 local BuildConfig = {
 	Environment = "Development",
-	BuildVersion = "0.0.1-foundation",
+	BuildVersion = "0.0.2-foundation-contracts",
 	ContentVersion = 1,
 	SchemaVersion = 1,
 	FeatureFlagVersion = 1,
@@ -11,4 +11,3 @@ local BuildConfig = {
 }
 
 return table.freeze(BuildConfig)
-

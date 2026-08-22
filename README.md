@@ -6,7 +6,7 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 Phase 0 - Foundation and Project Control.
 
-The open Roblox place is a blank development place. The first implementation slice establishes versioned build configuration, conservative feature locks, explicit vehicle state transitions, structured result contracts, and startup validation. Phase 1 gameplay is intentionally blocked until the remaining Phase 0 ownership, environment, repository, schema, and analytics decisions are approved.
+The current Roblox place is the development place. Phase 0 establishes versioned configuration, conservative feature locks, canonical domain records, stable IDs, server transaction/security boundaries, analytics contracts, persistence abstraction, structured errors, and startup validation. Phase 1 gameplay remains blocked until the remaining Phase 0 ownership, environment, repository, and approval gates pass.
 
 ## Source of truth
 
@@ -28,4 +28,3 @@ The master product and production specification is *Junkyard Empire - Complete A
 - Changes are small, reversible, tested in Studio, and reviewed against mobile constraints.
 - No production publish, monetization pricing, live-data migration, or destructive asset operation occurs without explicit owner approval.
 - No real vehicle branding or unreviewed third-party assets enter the project.
-
