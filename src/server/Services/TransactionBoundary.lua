@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TransactionTypes = require(Shared.Types.TransactionTypes)
 local ErrorCodes = require(Shared.Util.ErrorCodes)
 local Result = require(Shared.Util.Result)
+local TransactionFingerprint = require(Shared.Util.TransactionFingerprint)
 local TransactionValidator = require(Shared.Validation.TransactionValidator)
 
 local TransactionBoundary = {}
@@ -39,15 +40,6 @@ local function canonical(value: any): string
 	end
 	table.insert(fragments, "}")
 	return table.concat(fragments)
-end
-
-local function fingerprint(request: any): string
-	return canonical({
-		transactionDefinitionId = request.transactionDefinitionId,
-		intentDefinitionId = request.intentDefinitionId,
-		actorUserId = request.actorUserId,
-		payload = request.payload,
-	})
 end
 
 function TransactionBoundary.new(options: any?)
@@ -110,6 +102,21 @@ local function validateHydratedOutcome(record: any, outcome: any): boolean
 end
 
 function TransactionBoundary:hydrate(record: any, outcome: any?)
+	local preflight = self:validateHydration(record, outcome)
+	if not preflight.ok then return preflight end
+	if preflight.value.replayed then
+		local replay = Result.ok(copy(self._records[record.operationId]))
+		replay.replayed = true
+		return replay
+	end
+	self._records[record.operationId] = copy(record)
+	if outcome ~= nil then self._outcomes[record.operationId] = copy(outcome) end
+	local hydrated = Result.ok(copy(record))
+	hydrated.hydrated = true
+	return hydrated
+end
+
+function TransactionBoundary:validateHydration(record: any, outcome: any?)
 	local validation = TransactionValidator.validateRecord(record)
 	if not validation.ok then return validation end
 	if not validateHydratedOutcome(record, outcome) then
@@ -121,15 +128,9 @@ function TransactionBoundary:hydrate(record: any, outcome: any?)
 		if canonical(existing) ~= canonical(record) or canonical(existingOutcome) ~= canonical(outcome) then
 			return Result.err(ErrorCodes.CONFLICT, "error.transaction.hydration_conflict")
 		end
-		local replay = Result.ok(copy(existing))
-		replay.replayed = true
-		return replay
+		return Result.ok({ replayed = true })
 	end
-	self._records[record.operationId] = copy(record)
-	if outcome ~= nil then self._outcomes[record.operationId] = copy(outcome) end
-	local hydrated = Result.ok(copy(record))
-	hydrated.hydrated = true
-	return hydrated
+	return Result.ok({ replayed = false })
 end
 
 function TransactionBoundary:validateReconciliationRequest(request: any)
@@ -137,7 +138,7 @@ function TransactionBoundary:validateReconciliationRequest(request: any)
 	if not validation.ok then return validation end
 	local existing = self._records[request.operationId]
 	if existing == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.transaction.not_found") end
-	if existing.requestFingerprint ~= fingerprint(request) then
+	if existing.requestFingerprint ~= TransactionFingerprint.fromRequest(request) then
 		return Result.err(ErrorCodes.CONFLICT, "error.transaction.operation_reused")
 	end
 	if existing.status ~= TransactionTypes.Statuses.Pending
@@ -157,7 +158,7 @@ function TransactionBoundary:reconcileCommitted(request: any, outcome: any, poli
 	end
 	local reconciliationRequest = self:validateReconciliationRequest(request)
 	if not reconciliationRequest.ok then return reconciliationRequest end
-	local requestFingerprint = fingerprint(request)
+	local requestFingerprint = TransactionFingerprint.fromRequest(request)
 	local existing = reconciliationRequest.value
 	local evidenceOk, evidenceAccepted = pcall(policy.validateEvidence, request, outcome)
 	if not evidenceOk then return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.transaction.reconciliation_evidence") end
@@ -201,7 +202,7 @@ end
 function TransactionBoundary:execute(request: any, policy: Policy?, handler: (any) -> any)
 	local validation = TransactionValidator.validateRequest(request)
 	if not validation.ok then return validation end
-	local requestFingerprint = fingerprint(request)
+	local requestFingerprint = TransactionFingerprint.fromRequest(request)
 	local existing = self._records[request.operationId]
 	if existing then
 		if existing.requestFingerprint ~= requestFingerprint then

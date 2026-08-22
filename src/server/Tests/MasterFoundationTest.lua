@@ -166,7 +166,8 @@ function MasterFoundationTest.run(): number
 			or BuildConfig.BuildVersion == "0.4.2-provenance-ledger-foundation"
 			or BuildConfig.BuildVersion == "0.4.3-atomic-custody-foundation"
 			or BuildConfig.BuildVersion == "0.4.4-custody-journal-recovery"
-			or BuildConfig.BuildVersion == "0.4.5-custody-state-hydration",
+			or BuildConfig.BuildVersion == "0.4.5-custody-state-hydration"
+			or BuildConfig.BuildVersion == "0.4.6-custody-snapshot-repository",
 		"master foundation must remain on an approved descendant build"
 	)
 	check(BuildConfig.SchemaVersion == 2 and BuildConfig.ContentVersion >= 3, "schema and content versions must be independent")
