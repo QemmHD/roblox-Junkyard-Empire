@@ -185,6 +185,10 @@ function ProvenanceLedgerService.new(options: any?)
 	return self
 end
 
+function ProvenanceLedgerService:usesCustodyJournal(custodyJournal: any): boolean
+	return self._custodyJournal ~= nil and self._custodyJournal == custodyJournal
+end
+
 function ProvenanceLedgerService:_prepareRegistration(record: any, events: {any})
 	local identity = recordIdentity(record)
 	if not identity.ok then return identity end

@@ -94,3 +94,5 @@ All entity preconditions are checked before the first recovered event is committ
 `CustodyJournalInfrastructure` enables contract validation only. `Persistence`, `RemoteEndpoints`, economy mutation, analytics dispatch, monetization, and multiplayer economy remain false.
 
 The memory adapter does not survive a server process, coordinate servers, acquire DataStore session locks, compact completed entries, reconcile a durable transaction record, or provide backups. A production adapter must atomically store journal/write-set state, handle retries and session ownership, reconcile transaction status, and prove crash recovery across actual server restarts before any sale, trade, auction, scrap, or other valuable custody mutation is enabled.
+
+The descendant `0.4.5-custody-state-hydration` slice now proves memory-only transaction hydration and evidence-gated status reconciliation around this journal. It does not add DataStore durability or cross-server coordination; see `docs/technical/CUSTODY_STATE_HYDRATION.md`.

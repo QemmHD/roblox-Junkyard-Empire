@@ -122,6 +122,18 @@ See `docs/technical/ATOMIC_CUSTODY_FOUNDATION.md` for the exact transaction and 
 
 See `docs/technical/CUSTODY_JOURNAL_RECOVERY.md` for the write-ahead state model and recovery matrix.
 
+## Custody state hydration foundation
+
+- `CustodyRecoveryTypes` and `CustodyRecoveryOutcomeValidator` make successful journal recovery a closed, schema-versioned evidence contract.
+- `TransactionBoundary` hydrates validated Pending or terminal records with matching outcomes, preflights reconstructed requests, and reconciles only with explicit server evidence.
+- `CustodyTransferService` previews the journal, derives the exact original transaction fingerprint, verifies persisted transaction state before mutation, performs full-bundle recovery, then records Committed.
+- Recovery, journal, and provenance-ledger instances must be exactly bound; split service wiring fails construction.
+- Transaction record sink failure rolls back to the previous in-memory record. Start/completion clocks fail structurally, with `RECOVERY_REQUIRED` reserved for post-settlement completion failure.
+- `MemoryPersistenceAdapter` permits exact replay, Pending progression, and recoverable Failed-to-Committed reconciliation while preserving identity, balance projection, and monotonic time.
+- All infrastructure remains memory-only with no startup loader, DataStore, cross-server coordination, endpoint, or economy mutation.
+
+See `docs/technical/CUSTODY_STATE_HYDRATION.md` for the restart flow and reconciliation rules.
+
 ## Vehicle states
 
 Candidate -> Reserved -> Acquired -> InTransit -> Stored
@@ -149,6 +161,7 @@ The client may request an action and render responsive effects. The server valid
 - `PartRecordTypes` and `PartRecordValidator`
 - `ProvenanceTypes`, `ProvenanceEventValidator`, and `ProvenanceLedgerService`
 - `CustodyWriteSetTypes`, `CustodyJournalTypes`, their validators, and `CustodyRecoveryService`
+- `CustodyRecoveryTypes`, `CustodyRecoveryOutcomeValidator`, and transaction hydration/reconciliation
 - `TransactionBoundary` and `TransactionValidator`
 - `RemoteSecurityService`, `IntentSchemas`, and `RateLimits`
 - `AnalyticsDispatcher`, `AnalyticsConfig`, and `AnalyticsEventValidator`

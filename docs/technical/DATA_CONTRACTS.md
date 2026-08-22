@@ -1,6 +1,6 @@
 # Canonical Data Contracts
 
-Status: **Owner-approved Phase 0 baseline, deliberately evolved through the custody-journal foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events, custody write sets, and custody journal entries begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
+Status: **Owner-approved Phase 0 baseline, deliberately evolved through the custody-state hydration foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events, custody write sets, custody journal entries, and custody recovery outcomes begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
 
 ## PlayerProfile
 
@@ -34,11 +34,15 @@ A unique part has its own UUID and definition reference, permanent `originalFloa
 
 Every future important mutation enters through a server transaction request containing an operation UUID, transaction and intent definition IDs, server-resolved actor, server timestamp, and bounded payload. The boundary performs validation, replay protection, authorization, preconditions, safe handler execution, and result hooks. It does not currently mutate economy or persistence.
 
+Transaction requests and records are closed at the top level. A validated stored transaction can be hydrated with a status-compatible outcome. Pending carries no outcome; Committed carries success; Rejected/Failed carries the exact failure code. A recoverable Pending/Failed custody transaction may advance to Committed only after the reconstructed request fingerprint and server recovery evidence match. Terminal records otherwise cannot be rewritten.
+
 ## Persistence boundary
 
 Gameplay services will depend on an adapter contract exposing session acquisition/release, load, and save. Load/save require the active session ID so a caller cannot write merely because some server holds a lock. The current `MemoryPersistenceAdapter` exists only for deterministic development tests. `FeatureFlags.Persistence` remains false and no DataStore API is called.
 
 The foundation persistence contract now exposes session acquisition/heartbeat/release, profile load/save, separate vehicle and part load/save, and transaction append/read. The current memory implementations are server-lifetime test storage, not claims of cross-session persistence. Real DataStore retries, autosave, shutdown save, stale-lock takeover, backup inspection, and production recovery are deliberately deferred to the later persistence implementation phase.
+
+The memory transaction store accepts exact replay, Pending-to-terminal progression, and a narrowly recoverable Failed-to-Committed transition. Transaction identity, related items, balance projection, and monotonic completion time remain fixed during reconciliation.
 
 ## Definitions
 
@@ -71,6 +75,10 @@ The bundle rejects missing, duplicate, unrelated, stale, locked-by-another-opera
 CustodyJournalEntry schema v1 is a closed write-ahead envelope around one complete CustodyWriteSet. It stores operation identity, Pending/Committed status, the exact write set, stage timestamp, and an optional commit timestamp. The operation ID and embedded write-set operation must match; staging cannot predate write-set preparation; a Pending entry has no commit timestamp; a Committed entry has a monotonic commit timestamp.
 
 The memory adapter requires the exact expected write set to acknowledge a commit and returns frozen copies. Exact retries replay; changed payload reuse conflicts. Pending and committed entries can hydrate a fresh baseline ledger, while partial or divergent ledger state fails before mutation. This is a server-lifetime test contract, not DataStore durability.
+
+## CustodyRecoveryOutcome
+
+CustodyRecoveryOutcome schema v1 is the closed successful evidence returned after a journal entry has been applied or exactly replayed and acknowledged. It links the operation, Committed status, exact CustodyWriteSet, and explicit ledger/journal replay booleans. The operation and embedded write set must match. It is used only by server-side transaction reconciliation and is never a client projection.
 
 ## InspectionProgress and InspectionView
 

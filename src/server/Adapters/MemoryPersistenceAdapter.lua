@@ -23,6 +23,35 @@ local function copy(value: any): any
 	return result
 end
 
+local function canonical(value: any): string
+	local valueType = type(value)
+	if valueType == "nil" then return "n" end
+	if valueType == "boolean" then return if value then "b1" else "b0" end
+	if valueType == "number" then return "d" .. string.format("%.17g", value) end
+	if valueType == "string" then return "s" .. tostring(#value) .. ":" .. value end
+	if valueType ~= "table" then return "unsupported" end
+	local keys = {}
+	for key in value do table.insert(keys, key) end
+	table.sort(keys, function(first, second) return tostring(first) < tostring(second) end)
+	local fragments = { "t{" }
+	for _, key in keys do
+		table.insert(fragments, canonical(key))
+		table.insert(fragments, canonical(value[key]))
+	end
+	table.insert(fragments, "}")
+	return table.concat(fragments)
+end
+
+local function sameTransactionIdentity(first: any, second: any): boolean
+	for _, fieldName in {
+		"schemaVersion", "operationId", "transactionDefinitionId", "intentDefinitionId", "actorUserId",
+		"requestFingerprint", "startedAt", "relatedVehicleId", "relatedPartId",
+	} do
+		if first[fieldName] ~= second[fieldName] then return false end
+	end
+	return true
+end
+
 local function profileUserId(profileId: string): number?
 	local value = string.match(profileId, "^profile_([0-9]+)$")
 	return if value then tonumber(value) else nil
@@ -146,8 +175,25 @@ function MemoryPersistenceAdapter:appendTransaction(profileId: string, record: a
 	self._transactions[profileId] = self._transactions[profileId] or {}
 	local existing = self._transactions[profileId][record.operationId]
 	if existing then
-		if existing.requestFingerprint ~= record.requestFingerprint
-			or (existing.status ~= TransactionTypes.Statuses.Pending and existing.status ~= record.status) then
+		if canonical(existing) == canonical(record) then
+			local replay = Result.ok(true)
+			replay.replayed = true
+			return replay
+		end
+		local normalCompletion = existing.status == TransactionTypes.Statuses.Pending
+			and record.status ~= TransactionTypes.Statuses.Pending
+		local custodyReconciliation = existing.status == TransactionTypes.Statuses.Failed
+			and (existing.resultCode == ErrorCodes.PERSISTENCE_UNAVAILABLE
+				or existing.resultCode == ErrorCodes.RECOVERY_REQUIRED)
+			and record.status == TransactionTypes.Statuses.Committed
+		local reconciliationProjectionMatches = custodyReconciliation
+			and existing.currencyDefinitionId == record.currencyDefinitionId
+			and existing.delta == record.delta
+			and existing.balanceBefore == record.balanceBefore
+			and existing.balanceAfter == record.balanceAfter
+			and record.completedAt >= existing.completedAt
+		if not sameTransactionIdentity(existing, record)
+			or (not normalCompletion and not (custodyReconciliation and reconciliationProjectionMatches)) then
 			return Result.err(ErrorCodes.CONFLICT, "error.persistence.transaction_conflict")
 		end
 	end

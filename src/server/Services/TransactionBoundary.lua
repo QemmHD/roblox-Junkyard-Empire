@@ -63,18 +63,28 @@ end
 function TransactionBoundary:_writeRecord(record: any)
 	local validation = TransactionValidator.validateRecord(record)
 	if not validation.ok then return validation end
+	local previous = self._records[record.operationId]
 	self._records[record.operationId] = copy(record)
 	if self._onRecord then
-		local ok = pcall(self._onRecord, copy(record))
-		if not ok then return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.transaction.record_sink") end
+		local ok, accepted = pcall(self._onRecord, copy(record))
+		if not ok or accepted == false or (type(accepted) == "table" and accepted.ok == false) then
+			self._records[record.operationId] = previous
+			return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.transaction.record_sink")
+		end
 	end
 	return Result.ok(record)
 end
 
 function TransactionBoundary:_complete(request: any, requestFingerprint: string, outcome: any, status: string)
-	local record = self._records[request.operationId]
+	local record = copy(self._records[request.operationId])
 	record.status = status
-	record.completedAt = math.max(record.startedAt, self._clock())
+	local clockOk, clockValue = pcall(self._clock)
+	if not clockOk or type(clockValue) ~= "number" or clockValue < 0 or clockValue % 1 ~= 0 then
+		outcome = Result.err(ErrorCodes.RECOVERY_REQUIRED, "error.transaction.completion_clock")
+		record.status = TransactionTypes.Statuses.Failed
+		clockValue = record.startedAt
+	end
+	record.completedAt = math.max(record.startedAt, clockValue)
 	record.resultCode = if outcome.ok then nil else outcome.code
 	local written = self:_writeRecord(record)
 	if not written.ok then outcome = written end
@@ -90,6 +100,102 @@ function TransactionBoundary:_complete(request: any, requestFingerprint: string,
 		})
 	end
 	return outcome
+end
+
+local function validateHydratedOutcome(record: any, outcome: any): boolean
+	if record.status == TransactionTypes.Statuses.Pending then return outcome == nil end
+	if type(outcome) ~= "table" or type(outcome.ok) ~= "boolean" then return false end
+	if record.status == TransactionTypes.Statuses.Committed then return outcome.ok == true end
+	return outcome.ok == false and outcome.code == record.resultCode
+end
+
+function TransactionBoundary:hydrate(record: any, outcome: any?)
+	local validation = TransactionValidator.validateRecord(record)
+	if not validation.ok then return validation end
+	if not validateHydratedOutcome(record, outcome) then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.transaction.hydration_outcome")
+	end
+	local existing = self._records[record.operationId]
+	if existing ~= nil then
+		local existingOutcome = self._outcomes[record.operationId]
+		if canonical(existing) ~= canonical(record) or canonical(existingOutcome) ~= canonical(outcome) then
+			return Result.err(ErrorCodes.CONFLICT, "error.transaction.hydration_conflict")
+		end
+		local replay = Result.ok(copy(existing))
+		replay.replayed = true
+		return replay
+	end
+	self._records[record.operationId] = copy(record)
+	if outcome ~= nil then self._outcomes[record.operationId] = copy(outcome) end
+	local hydrated = Result.ok(copy(record))
+	hydrated.hydrated = true
+	return hydrated
+end
+
+function TransactionBoundary:validateReconciliationRequest(request: any)
+	local validation = TransactionValidator.validateRequest(request)
+	if not validation.ok then return validation end
+	local existing = self._records[request.operationId]
+	if existing == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.transaction.not_found") end
+	if existing.requestFingerprint ~= fingerprint(request) then
+		return Result.err(ErrorCodes.CONFLICT, "error.transaction.operation_reused")
+	end
+	if existing.status ~= TransactionTypes.Statuses.Pending
+		and existing.status ~= TransactionTypes.Statuses.Committed
+		and not (existing.status == TransactionTypes.Statuses.Failed
+			and (existing.resultCode == ErrorCodes.PERSISTENCE_UNAVAILABLE
+				or existing.resultCode == ErrorCodes.RECOVERY_REQUIRED)) then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.transaction.reconciliation_state")
+	end
+	return Result.ok(copy(existing))
+end
+
+function TransactionBoundary:reconcileCommitted(request: any, outcome: any, policy: any)
+	if type(outcome) ~= "table" or outcome.ok ~= true
+		or type(policy) ~= "table" or type(policy.validateEvidence) ~= "function" then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.transaction.reconciliation_input")
+	end
+	local reconciliationRequest = self:validateReconciliationRequest(request)
+	if not reconciliationRequest.ok then return reconciliationRequest end
+	local requestFingerprint = fingerprint(request)
+	local existing = reconciliationRequest.value
+	local evidenceOk, evidenceAccepted = pcall(policy.validateEvidence, request, outcome)
+	if not evidenceOk then return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.transaction.reconciliation_evidence") end
+	if evidenceAccepted ~= true then return Result.err(ErrorCodes.UNAUTHORIZED, "error.transaction.reconciliation_rejected") end
+	if existing.status == TransactionTypes.Statuses.Committed then
+		local previousOutcome = self._outcomes[request.operationId]
+		if canonical(previousOutcome) ~= canonical(outcome) then
+			return Result.err(ErrorCodes.CONFLICT, "error.transaction.reconciliation_outcome")
+		end
+		local replay = copy(outcome)
+		replay.replayed = true
+		return replay
+	end
+	local clockOk, clockValue = pcall(self._clock)
+	if not clockOk or type(clockValue) ~= "number" or clockValue < 0 or clockValue % 1 ~= 0 then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.transaction.clock")
+	end
+	local committedRecord = copy(existing)
+	committedRecord.status = TransactionTypes.Statuses.Committed
+	committedRecord.completedAt = math.max(existing.startedAt, clockValue)
+	committedRecord.resultCode = nil
+	local written = self:_writeRecord(committedRecord)
+	if not written.ok then return written end
+	self._outcomes[request.operationId] = copy(outcome)
+	if self._onResult then
+		pcall(self._onResult, {
+			operationId = request.operationId,
+			transactionDefinitionId = request.transactionDefinitionId,
+			actorUserId = request.actorUserId,
+			ok = true,
+			code = nil,
+			requestFingerprint = requestFingerprint,
+			reconciled = true,
+		})
+	end
+	local reconciled = copy(outcome)
+	reconciled.reconciled = true
+	return reconciled
 end
 
 function TransactionBoundary:execute(request: any, policy: Policy?, handler: (any) -> any)
@@ -109,7 +215,11 @@ function TransactionBoundary:execute(request: any, policy: Policy?, handler: (an
 		return replay
 	end
 
-	local startedAt = math.max(request.createdAt, self._clock())
+	local clockOk, clockValue = pcall(self._clock)
+	if not clockOk or type(clockValue) ~= "number" or clockValue < 0 or clockValue % 1 ~= 0 then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.transaction.clock")
+	end
+	local startedAt = math.max(request.createdAt, clockValue)
 	local pending = {
 		schemaVersion = TransactionTypes.CURRENT_SCHEMA_VERSION,
 		operationId = request.operationId,

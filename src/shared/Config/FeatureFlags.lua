@@ -8,6 +8,7 @@ local FeatureFlags = {
 	ProvenanceInfrastructure = true,
 	AtomicCustodyInfrastructure = true,
 	CustodyJournalInfrastructure = true,
+	CustodyStateHydrationInfrastructure = true,
 	CoreDomainPrototype = false,
 	RemoteEndpoints = false,
 	AnalyticsDispatch = false,
