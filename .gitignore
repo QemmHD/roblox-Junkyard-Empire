@@ -1,4 +1,4 @@
 tmp/
+.tools/
 *.rbxl.lock
 *.rbxlx.lock
-

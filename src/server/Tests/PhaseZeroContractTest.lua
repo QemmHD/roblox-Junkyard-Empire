@@ -292,7 +292,7 @@ function PhaseZeroContractTest.run(): number
 	check(#capturedEvents == 1 and capturedEvents[1].timestamp == 2000, "analytics dispatcher must add server context")
 	check(type(capturedEvents[1].buildVersion) == "string", "analytics event requires build version")
 	local unknownEvent = copy(dispatched.value)
-	unknownEvent.name = "vehicle_discovered"
+	unknownEvent.name = "future_unregistered_event"
 	check(AnalyticsEventValidator.validate(unknownEvent).code == ErrorCodes.NOT_FOUND, "unknown event must fail")
 	local unknownVersion = copy(dispatched.value)
 	unknownVersion.version = 2
@@ -300,12 +300,38 @@ function PhaseZeroContractTest.run(): number
 	local malformedProperties = copy(dispatched.value)
 	malformedProperties.properties = { nested = { secret = true } }
 	check(not AnalyticsEventValidator.validate(malformedProperties).ok, "nested analytics properties must fail")
+	local unknownProperty = copy(dispatched.value)
+	unknownProperty.properties = { test_count = 1, unbounded_value = "no" }
+	check(not AnalyticsEventValidator.validate(unknownProperty).ok, "event properties outside the dictionary must fail")
+	local firstLoopEvents = {
+		{ name = "session_started", properties = { is_new_player = true, entry_point = "studio_playtest" } },
+		{ name = "vehicle_spawned", properties = { vehicle_id = VEHICLE_ID, vehicle_definition_id = "ironclad_mule_01", source_definition_id = "starter_yard_source" } },
+		{ name = "vehicle_discovered", properties = { vehicle_id = VEHICLE_ID, vehicle_definition_id = "ironclad_mule_01", source_definition_id = "starter_yard_source" } },
+		{ name = "vehicle_inspection_started", properties = { vehicle_id = VEHICLE_ID, vehicle_definition_id = "ironclad_mule_01", discovery_age_seconds = 4.5 } },
+		{ name = "vehicle_inspection_completed", properties = { vehicle_id = VEHICLE_ID, vehicle_definition_id = "ironclad_mule_01", duration_seconds = 8.25, revealed_trait_count = 2 } },
+		{ name = "vehicle_acquisition_attempted", properties = { vehicle_id = VEHICLE_ID, vehicle_definition_id = "ironclad_mule_01", acquisition_method_definition_id = "cash_purchase", price_amount = 1200, currency_definition_id = "cash" } },
+		{ name = "vehicle_acquired", properties = { vehicle_id = VEHICLE_ID, vehicle_definition_id = "ironclad_mule_01", acquisition_method_definition_id = "cash_purchase", price_amount = 1200, currency_definition_id = "cash", operation_id = OPERATION_ID } },
+		{ name = "vehicle_acquisition_rejected", properties = { vehicle_id = VEHICLE_ID, vehicle_definition_id = "ironclad_mule_01", reason_definition_id = "insufficient_funds" } },
+		{ name = "vehicle_state_changed", properties = { vehicle_id = VEHICLE_ID, from_state = "Candidate", to_state = "Reserved", operation_id = OPERATION_ID } },
+		{ name = "first_vehicle_acquired", properties = { vehicle_id = VEHICLE_ID, vehicle_definition_id = "ironclad_mule_01", elapsed_seconds = 45.75 } },
+	}
+	for _, eventInput in firstLoopEvents do
+		check(AnalyticsEventValidator.validate({
+			name = eventInput.name,
+			version = 1,
+			timestamp = 2000,
+			userId = 123,
+			sessionId = SESSION_ID,
+			buildVersion = "test",
+			properties = eventInput.properties,
+		}).ok, string.format("first-loop event %s should match its bounded dictionary", eventInput.name))
+	end
 	local brokenDispatcher = AnalyticsDispatcher.new(function() error("sink unavailable") end, function() return 2000 end)
 	check(brokenDispatcher:dispatch({
 		name = "session_started",
 		version = 1,
 		sessionId = SESSION_ID,
-		properties = {},
+		properties = { is_new_player = false },
 	}).code == ErrorCodes.INTERNAL_FAILURE, "analytics sink error must be contained")
 
 	-- Persistence abstraction remains memory-only and feature-locked

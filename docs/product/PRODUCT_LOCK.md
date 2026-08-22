@@ -1,5 +1,7 @@
 # Product Lock
 
+Status: **Owner approved as the Phase 0 baseline on August 22, 2026.** Future changes require an explicit, versioned decision recorded with the affected build.
+
 ## Pitch
 
 Hunt overlooked wrecks, uncover hidden condition and history, make an informed strategy choice, transform the vehicle, and grow a visible automotive business.
@@ -34,4 +36,3 @@ One compact yard, two candidates, one seeded vehicle family, visual condition pl
 ## Explicitly postponed
 
 Open world, player trading, multiplayer economy, player auctions, subscriptions, rewarded ads, monetization shop, large property construction, free-form building, extensive cosmetics, rare live events, dozens of vehicles, advanced damage, and more than two repair interactions.
-

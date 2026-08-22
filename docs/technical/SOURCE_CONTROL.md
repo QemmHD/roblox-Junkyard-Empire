@@ -2,25 +2,30 @@
 
 ## Verified state
 
-- Local branch: `codex/phase-0-foundation`
-- Existing baseline commits: `8752863`, `fa0fd82`
-- GitHub CLI: authenticated
-- Active GitHub account: `QemmHD`
-- Secondary authenticated account: `Qemmmm`
-- Configured Git remote: none
-- Exact `junkyard-empire` repository under either authenticated account: none found
+- Local work branch: `codex/phase-0-foundation`
+- Stable integration branch: `main`
+- GitHub owner: `QemmHD`
+- Repository: `QemmHD/junkyard-empire`
+- Visibility: private
+- Remote: `origin` (`https://github.com/QemmHD/junkyard-empire.git`)
+- Default branch: `main`
 
-Because two possible owners are authenticated and no exact repository exists, creating an external repository would require guessing ownership and visibility. This slice therefore does not create or push a repository.
+The existing Phase 0 history was pushed without rebuilding it. `main` and `codex/phase-0-foundation` were established from the same reviewed baseline, and feature work continues away from `main`.
 
-## Recommended repository
+## Protection limitation
 
-- Owner: the user-approved GitHub account or organization
-- Name: `junkyard-empire`
-- Initial visibility: private until public-source rights and security posture are intentionally approved
-- Default branch: `main`, protected against force push/deletion
-- Work branches: `codex/<bounded-task>` or `feature/<bounded-task>`
-- Required merge checks: tests, diff review, secret scan, and owner review for production-impacting changes
-- Release evidence: commit hash, place/environment IDs, schema/content/config versions, test output, known risks, and rollback target
+GitHub returned HTTP 403 when branch protection was requested: private-repository protection requires an account-plan upgrade or a public repository. The repository must remain private, so this limitation does not block prototype work.
 
-No production publish or Studio synchronization should be triggered automatically by a normal branch push.
+Until the plan supports enforcement, the operational policy is:
 
+- never push normal development directly to `main`;
+- use `codex/*` or `feature/*` branches;
+- merge only tested milestone commits;
+- do not force-push or delete `main`;
+- inspect status, diff, tests, and secret scan before every milestone merge.
+
+## Release workflow
+
+- Required merge checks: tests, diff review, secret scan, and owner review for production-impacting changes.
+- Release evidence: commit hash, place/environment IDs, schema/content/config versions, test output, known risks, and rollback target.
+- No production publish or Studio synchronization is triggered automatically by a normal branch push.

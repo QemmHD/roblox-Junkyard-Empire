@@ -4,18 +4,19 @@ Phase 0 is the exact earliest development phase. Its purpose is to ensure the pr
 
 ## Ownership and accounts - owner action required
 
-- [ ] Confirm the Roblox community/group that will own the experience and assets.
+- [x] Approve a dedicated owner-controlled Roblox community/group as the target owner.
+- [ ] Verify the exact community/group and completed experience transfer; current Studio metadata still reports User ownership.
 - [ ] Verify owner email, two-factor authentication, recovery methods, and backup ownership plan.
 - [ ] Define least-privilege roles for builds, assets, data, analytics, revenue, publishing, and moderation.
-- [ ] Confirm Git hosting ownership and remote backup.
+- [x] Confirm Git hosting ownership and private remote backup (`QemmHD/junkyard-empire`).
 - [ ] Record ownership of external tools, domains, handles, and source assets.
 
 ## Environments - owner action required
 
 - [x] Verify the current published place as development only (`GameId 10751983634`, `PlaceId 80302317643422`).
 - [ ] Recreate/confirm the development experience under the approved community/group; current creator type is User.
-- [ ] Create and visibly label separate staging and production experiences/places.
-- [ ] Separate persistent data namespaces and environment identifiers.
+- [x] Reserve separate staging and production architecture; defer creating unused experiences until persistence/commerce/release-candidate work requires them.
+- [x] Define separate development, staging, and production data namespaces and environment identifiers.
 - [ ] Verify production blocks Studio API/debug grants.
 - [ ] Define test-only commerce mocks; do not use live purchases for tests.
 
@@ -24,16 +25,16 @@ Phase 0 is the exact earliest development phase. Its purpose is to ensure the pr
 - [x] Initialize a recoverable repository structure.
 - [x] Add product lock, architecture map, security rules, risk register, and phase gates.
 - [x] Add asset/license ledger and release-manifest template.
-- [ ] Configure a remote and protected production branch.
+- [x] Configure private `origin` and stable `main`; document the current-plan branch-protection limitation and operational no-direct-push policy.
 - [x] Document filesystem authority, script mapping, and safe Studio synchronization workflow.
-- [ ] Configure the owner-approved persistent Studio script-sync tooling.
+- [x] Configure pinned Rojo mapping/build verification and a live Studio source-sync sentinel.
 - [x] Create the first reviewed baseline commit.
 - [x] Run a repository secret-pattern scan; no credential-like values found.
 
 ## Product lock
 
 - [x] Record pitch, audience, fantasy, pillars, anti-scope, first playable, mobile baseline, fictional-brand rule, and monetization promise.
-- [ ] Owner approves the product lock and visual reference direction.
+- [x] Owner approves the Product Lock as the Phase 0 baseline.
 
 ## Technical contracts
 
@@ -44,14 +45,14 @@ Phase 0 is the exact earliest development phase. Its purpose is to ensure the pr
 - [x] Implement versioned PlayerProfile, VehicleRecord, PartRecord, and transaction contracts with validators.
 - [x] Define stable ID conventions, remote intent schemas, rate limits, replay protection, and schema-version behavior.
 - [x] Add a memory-only persistence adapter behind a disabled feature flag.
-- [ ] Owner approves the canonical schemas, service boundaries, and remote-security contract.
+- [x] Owner approves the canonical schemas, service boundaries, and remote-security contract.
 
 ## Analytics plan
 
 - [x] Define first-playable funnel and required event families.
 - [x] Create the foundation analytics event contract, dispatcher interface, naming/version validation, and test sink.
-- [ ] Approve the complete first-loop event dictionary before Phase 1.
+- [x] Approve and validate the bounded first-loop event dictionary before Phase 1.
 
 ## Phase 0 exit gate
 
-Phase 1 does not start until ownership/recovery, environment separation, remote backup, product lock, architecture/schema approval, asset ledger, first-loop analytics, and secret scanning are all verified.
+The code and repository gates are complete. Phase 1 remains blocked until the owner verifies account recovery/security and the exact Roblox community/group ownership transfer. Physical staging/production creation is intentionally deferred until real persistence, commerce, migration, or release-candidate testing makes it valuable.

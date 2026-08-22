@@ -4,9 +4,9 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Phase 0 - Foundation and Project Control.
+Phase 0 - Foundation and Project Control (external ownership verification pending).
 
-The current Roblox place is the development place. Phase 0 establishes versioned configuration, conservative feature locks, canonical domain records, stable IDs, server transaction/security boundaries, analytics contracts, persistence abstraction, structured errors, and startup validation. Phase 1 gameplay remains blocked until the remaining Phase 0 ownership, environment, repository, and approval gates pass.
+The current Roblox place is development-only. The private GitHub remote, approved contracts, deterministic source mapping, first-loop analytics dictionary, persistence abstraction, structured errors, and startup validation are established. Phase 1 gameplay remains blocked only on the explicit owner-account and Roblox Community/Group ownership verification recorded in the Phase 0 checklist.
 
 ## Source of truth
 
