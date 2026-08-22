@@ -68,3 +68,5 @@ A batch persistence hook receives one recursively frozen validated write set whi
 ## Scope locks
 
 `AtomicCustodyInfrastructure` enables validation only. There is no sale price, balance change, inventory transfer, real persistence, cross-server lock, RemoteEvent, RemoteFunction, trade, auction, scrap, repair, restoration, or production publish. A future economic workflow must settle currency and this custody bundle through a durable atomic adapter before becoming player-facing.
+
+The descendant `0.4.4-custody-journal-recovery` slice now proves a bounded memory write-ahead and recovery interface for this write set. It does not change the real-persistence requirement; see `docs/technical/CUSTODY_JOURNAL_RECOVERY.md`.

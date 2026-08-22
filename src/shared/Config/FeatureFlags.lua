@@ -7,6 +7,7 @@ local FeatureFlags = {
 	CollectorDiscoveryInfrastructure = true,
 	ProvenanceInfrastructure = true,
 	AtomicCustodyInfrastructure = true,
+	CustodyJournalInfrastructure = true,
 	CoreDomainPrototype = false,
 	RemoteEndpoints = false,
 	AnalyticsDispatch = false,

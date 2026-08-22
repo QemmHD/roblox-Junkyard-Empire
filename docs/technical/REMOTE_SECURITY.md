@@ -8,6 +8,8 @@ The `0.4.2-provenance-ledger-foundation` branch also creates no remote. Its ledg
 
 The `0.4.3-atomic-custody-foundation` branch also creates no remote. `CustodyTransferService` accepts only operation, server actor, vehicle, expected owner, and destination owner intent; the authoritative server caller supplies the record bundle, and its exact part IDs enter the transaction fingerprint. Prices, balances, item identity, float, event data, and settlement results are never client fields.
 
+The `0.4.4-custody-journal-recovery` branch also creates no remote. Journal staging, acknowledgement, and recovery are server-internal. Recovery accepts only a validated operation ID, loads the authoritative journal entry, authenticates its complete write set, and preflights every entity before applying anything. A client cannot submit or acknowledge a journal payload.
+
 ## Intent model
 
 Clients request intent; servers decide outcomes.

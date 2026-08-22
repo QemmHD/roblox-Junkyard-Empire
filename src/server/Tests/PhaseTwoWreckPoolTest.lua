@@ -67,7 +67,8 @@ function PhaseTwoWreckPoolTest.run(): number
 		BuildConfig.BuildVersion == "0.4.0-phase-2-wreck-pools"
 			or BuildConfig.BuildVersion == "0.4.1-collector-discovery-foundation"
 			or BuildConfig.BuildVersion == "0.4.2-provenance-ledger-foundation"
-			or BuildConfig.BuildVersion == "0.4.3-atomic-custody-foundation",
+			or BuildConfig.BuildVersion == "0.4.3-atomic-custody-foundation"
+			or BuildConfig.BuildVersion == "0.4.4-custody-journal-recovery",
 		"Phase 2 build version must remain on an approved descendant build"
 	)
 	check(FeatureFlags.WreckProbabilityInfrastructure, "wreck probability infrastructure must be enabled")

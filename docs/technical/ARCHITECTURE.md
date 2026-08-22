@@ -111,6 +111,17 @@ See `docs/technical/PROVENANCE_LEDGER_FOUNDATION.md` for the exact event and cus
 
 See `docs/technical/ATOMIC_CUSTODY_FOUNDATION.md` for the exact transaction and bundle invariants.
 
+## Custody journal and recovery foundation
+
+- `CustodyJournalTypes` and `CustodyJournalValidator` define a closed Pending/Committed write-ahead entry around the exact validated custody write set.
+- `MemoryCustodyJournalAdapter` provides bounded, immutable, exact-replay test storage. Commit acknowledgement requires the complete expected write set; operation identity alone is insufficient.
+- `ProvenanceLedgerService` owns both journal staging and acknowledgement, preflights all recovery entities before mutation, and accepts only none-applied or fully/exactly-applied bundle states.
+- `CustodyRecoveryService` can apply a pending bundle, hydrate a fresh ledger from a committed entry, finish a missing acknowledgement, or preserve a conflicted entry for intervention.
+- Batch recovery records per-operation outcomes and continues across independent entries so one conflict does not starve other valid work.
+- This adapter is not durable. No DataStore, cross-server/session lock, transaction reconciliation, endpoint, or economy mutation is enabled.
+
+See `docs/technical/CUSTODY_JOURNAL_RECOVERY.md` for the write-ahead state model and recovery matrix.
+
 ## Vehicle states
 
 Candidate -> Reserved -> Acquired -> InTransit -> Stored
@@ -137,6 +148,7 @@ The client may request an action and render responsive effects. The server valid
 - `VehicleRecordTypes` and `VehicleRecordValidator`
 - `PartRecordTypes` and `PartRecordValidator`
 - `ProvenanceTypes`, `ProvenanceEventValidator`, and `ProvenanceLedgerService`
+- `CustodyWriteSetTypes`, `CustodyJournalTypes`, their validators, and `CustodyRecoveryService`
 - `TransactionBoundary` and `TransactionValidator`
 - `RemoteSecurityService`, `IntentSchemas`, and `RateLimits`
 - `AnalyticsDispatcher`, `AnalyticsConfig`, and `AnalyticsEventValidator`

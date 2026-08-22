@@ -95,12 +95,14 @@ function CustodyTransferService:transferVehicleBundle(request: any, vehicleRecor
 				and vehicleRecord.ownerUserId == request.actorUserId
 		end,
 	}, function()
-		return self._ledger:appendOwnershipBundle(vehicleRecord, partRecords, {
+		local transferred = self._ledger:appendOwnershipBundle(vehicleRecord, partRecords, {
 			operationId = request.operationId,
 			actorUserId = request.actorUserId,
 			expectedOwnerUserId = request.expectedOwnerUserId,
 			newOwnerUserId = request.newOwnerUserId,
 		})
+		if not transferred.ok then return transferred end
+		return transferred
 	end)
 	if not outcome.ok then return outcome end
 	local protected = Result.ok(DeepFreeze.copy(outcome.value))
