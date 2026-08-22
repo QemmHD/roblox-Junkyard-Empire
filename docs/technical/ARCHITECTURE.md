@@ -52,6 +52,14 @@ Workspace
 
 Services for inventory, market, property, contracts, purchases, LiveOps, and social systems remain interface placeholders until their phase dependencies are satisfied.
 
+## Phase 1 bounded prototype implementation
+
+- `WreckGenerator` deterministically creates one valid Ironclad Mule candidate and keeps its fault/positive trait server-only.
+- `CoreLoopService` owns the per-session candidate lifecycle, reveal authorization, acquisition decision, canonical state transitions, exactly-once cash charge, and profile reference.
+- `MemoryVehicleRepository` retains validated vehicle records for the running development server only.
+- `MemoryPersistenceAdapter` retains the corresponding profile ownership under the existing session lock; `FeatureFlags.Persistence` remains false because no DataStore is used.
+- `PrototypeRuntime` creates one primitive wreck and a sequential ProximityPrompt at server runtime. It does not alter the saved Workspace or accept client-authored prices, state, ownership, or hidden facts.
+
 ## Vehicle states
 
 Candidate -> Reserved -> Acquired -> InTransit -> Stored

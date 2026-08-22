@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Closed Phase 0 after verifying group CreatorId `1072194538` with unchanged Game and Place IDs.
+- Added the bounded Phase 1 Ironclad Mule loop: deterministic generation, discovery, inspection, acquisition decision, replay-safe purchase, and memory-backed ownership/state.
+- Added a runtime-only primitive wreck with a sequential ProximityPrompt; no map or later gameplay systems were added.
+- Added 1,000-fixture generator validation and end-to-end acquisition regression coverage.
 - Created the private GitHub remote and established `main` plus the Phase 0 feature branch from the existing history.
 - Recorded owner approval of the Product Lock and Phase 0 technical contracts.
 - Added a pinned, non-destructive Rojo source mapping with deterministic build/sourcemap verification and a live Studio sentinel.

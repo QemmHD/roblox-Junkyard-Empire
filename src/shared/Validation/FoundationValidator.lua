@@ -8,14 +8,11 @@ local Result = require(script.Parent.Parent.Util.Result)
 local FoundationValidator = {}
 
 local deferredFlags = {
-	"Acquisition",
 	"RemoteEndpoints",
 	"AnalyticsDispatch",
-	"Inspection",
 	"Repairs",
 	"Disposition",
 	"Persistence",
-	"EconomyMutations",
 	"Monetization",
 	"MultiplayerEconomy",
 }
@@ -36,6 +33,14 @@ function FoundationValidator.validate()
 		end
 	end
 
+	if BuildConfig.Phase ~= 1
+		or FeatureFlags.CoreDomainPrototype ~= true
+		or FeatureFlags.Acquisition ~= true
+		or FeatureFlags.Inspection ~= true
+		or FeatureFlags.EconomyMutations ~= true then
+		return Result.err("FOUNDATION_PHASE_ONE_FLAGS", "error.foundation.phase_one_flags")
+	end
+
 	for _, flagName in deferredFlags do
 		if FeatureFlags[flagName] ~= false then
 			return Result.err("FOUNDATION_SCOPE_LOCK", "error.foundation.scope_lock")
@@ -51,7 +56,7 @@ function FoundationValidator.validate()
 	end
 
 	return Result.ok({
-		checks = 6 + #deferredFlags,
+		checks = 7 + #deferredFlags,
 		environment = BuildConfig.Environment,
 		buildVersion = BuildConfig.BuildVersion,
 	})
