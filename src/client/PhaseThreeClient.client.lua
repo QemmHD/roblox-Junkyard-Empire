@@ -87,7 +87,7 @@ ui:setCallbacks({
 		if response.ok then
 			currentRecoveryOperationId = operationId
 			acceptState(response.value.state)
-			ui:showToast("Recovery committed server-side. Closing or resetting cannot reroll it.", "technical")
+			ui:showToast("RESULT COMMITTED  ·  Closing or resetting cannot reroll it.", "technical")
 		else
 			ui:setBusy(false)
 			showError(response)
@@ -110,7 +110,7 @@ ui:setCallbacks({
 			audio:play("vehicle_stored")
 			acceptState(response.value.state)
 			ui:closeDisposition()
-			ui:showToast("Vehicle assigned to project storage. Intake is clear.", "positive")
+			ui:showToast("PROJECT STORED  ·  Assigned to Bay " .. tostring(response.value.slotIndex) .. ". Intake clear.", "positive")
 			currentRecoveryOperationId = nil
 		else
 			showError(response)
@@ -128,7 +128,7 @@ ui:setCallbacks({
 			audio:play("vehicle_quick_sold")
 			acceptState(response.value.state)
 			ui:closeDisposition()
-			ui:showToast("Quick sale settled for " .. tostring(response.value.amount) .. " development cash. Intake is clear.", "positive")
+			ui:showToast("QUICK SALE COMPLETE  ·  $" .. tostring(response.value.amount) .. " added. Intake clear.", "positive")
 			currentRecoveryOperationId = nil
 		else
 			showError(response)

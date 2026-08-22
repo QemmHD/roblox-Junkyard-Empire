@@ -41,7 +41,7 @@ local InterfaceTokens = {
 	Timing = table.freeze({ Fast = 0.12, Standard = 0.22, Deliberate = 0.42 }),
 	Layout = table.freeze({
 		MinimumTapTarget = 48,
-		TopHudOffset = 72,
+		TopHudOffset = 16,
 		CompactBreakpoint = 900,
 		ShortBreakpoint = 600,
 		MaximumPanelWidth = 1180,
