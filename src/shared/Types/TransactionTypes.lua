@@ -9,7 +9,37 @@ export type TransactionRequest = {
 	payload: {[string]: any},
 }
 
-local TransactionTypes = {}
+export type TransactionRecord = {
+	schemaVersion: number,
+	operationId: string,
+	transactionDefinitionId: string,
+	intentDefinitionId: string,
+	actorUserId: number,
+	status: string,
+	requestFingerprint: string,
+	startedAt: number,
+	completedAt: number?,
+	resultCode: string?,
+	relatedVehicleId: string?,
+	relatedPartId: string?,
+	currencyDefinitionId: string?,
+	delta: number?,
+	balanceBefore: number?,
+	balanceAfter: number?,
+}
+
+local TransactionTypes = {
+	CURRENT_SCHEMA_VERSION = 1,
+	Statuses = table.freeze({
+		Pending = "Pending",
+		Committed = "Committed",
+		Rejected = "Rejected",
+		Failed = "Failed",
+	}),
+}
+
+function TransactionTypes.isStatus(value: any): boolean
+	return type(value) == "string" and TransactionTypes.Statuses[value] ~= nil
+end
 
 return table.freeze(TransactionTypes)
-

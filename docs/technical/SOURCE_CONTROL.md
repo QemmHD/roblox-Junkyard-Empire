@@ -2,7 +2,7 @@
 
 ## Verified state
 
-- Local work branch: `codex/phase-0-foundation`
+- Current controlled work branch: `codex/phase-1-master-foundation`
 - Stable integration branch: `main`
 - GitHub owner: `QemmHD`
 - Repository: `QemmHD/junkyard-empire`

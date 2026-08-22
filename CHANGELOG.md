@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Started the owner-approved Master Implementation Order on isolated branch `codex/phase-1-master-foundation`; all gameplay/platform feature flags are disabled for this foundation build.
+- Added schema-v1 vehicle/part definitions, one Ironclad Mule family, six part definitions, nine physical slots, and strict cross-reference/content validation.
+- Evolved VehicleRecord and PartRecord to schema v2 with sequential v1 migrations, permanent collector identity, provenance/market summaries, and bounded histories.
+- Added namespaced deterministic RNG streams, server GUID/deterministic instance IDs, vehicle/part instance services, expanded session-owned persistence interfaces, and idempotent transaction records.
+- Added 313 master-foundation checks while retaining all prior baseline, Phase 0, and core-domain regression coverage.
 - Closed Phase 0 after verifying group CreatorId `1072194538` with unchanged Game and Place IDs.
 - Added the bounded Phase 1 Ironclad Mule loop: deterministic generation, discovery, inspection, acquisition decision, replay-safe purchase, and memory-backed ownership/state.
 - Added a runtime-only primitive wreck with a sequential ProximityPrompt; no map or later gameplay systems were added.

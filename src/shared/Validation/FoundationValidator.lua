@@ -2,17 +2,23 @@
 
 local BuildConfig = require(script.Parent.Parent.Config.BuildConfig)
 local FeatureFlags = require(script.Parent.Parent.Config.FeatureFlags)
+local ContentRegistry = require(script.Parent.Parent.Definitions.ContentRegistry)
 local VehicleTypes = require(script.Parent.Parent.Types.VehicleTypes)
 local Result = require(script.Parent.Parent.Util.Result)
+local ContentRegistryValidator = require(script.Parent.ContentRegistryValidator)
 
 local FoundationValidator = {}
 
 local deferredFlags = {
+	"CoreDomainPrototype",
 	"RemoteEndpoints",
 	"AnalyticsDispatch",
+	"Acquisition",
+	"Inspection",
 	"Repairs",
 	"Disposition",
 	"Persistence",
+	"EconomyMutations",
 	"Monetization",
 	"MultiplayerEconomy",
 }
@@ -34,10 +40,8 @@ function FoundationValidator.validate()
 	end
 
 	if BuildConfig.Phase ~= 1
-		or FeatureFlags.CoreDomainPrototype ~= true
-		or FeatureFlags.Acquisition ~= true
-		or FeatureFlags.Inspection ~= true
-		or FeatureFlags.EconomyMutations ~= true then
+		or FeatureFlags.FoundationArchitecture ~= true
+		or FeatureFlags.FoundationDiagnostics ~= true then
 		return Result.err("FOUNDATION_PHASE_ONE_FLAGS", "error.foundation.phase_one_flags")
 	end
 
@@ -45,6 +49,11 @@ function FoundationValidator.validate()
 		if FeatureFlags[flagName] ~= false then
 			return Result.err("FOUNDATION_SCOPE_LOCK", "error.foundation.scope_lock")
 		end
+	end
+
+	local contentValidation = ContentRegistryValidator.validate(ContentRegistry)
+	if not contentValidation.ok then
+		return contentValidation
 	end
 
 	if not VehicleTypes.canTransition("Candidate", "Reserved") then
@@ -56,9 +65,11 @@ function FoundationValidator.validate()
 	end
 
 	return Result.ok({
-		checks = 7 + #deferredFlags,
+		checks = 8 + #deferredFlags,
 		environment = BuildConfig.Environment,
 		buildVersion = BuildConfig.BuildVersion,
+		vehicleDefinitionCount = contentValidation.value.vehicleCount,
+		partDefinitionCount = contentValidation.value.partCount,
 	})
 end
 
