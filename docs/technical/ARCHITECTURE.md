@@ -78,6 +78,16 @@ Services for inventory, market, property, contracts, purchases, LiveOps, and soc
 
 See `docs/technical/WRECK_POOLS_AND_RECOVERY.md` for the exact contract and Explorer layout.
 
+## Collector discovery foundation
+
+- `InspectionConfig` defines a validated directed acyclic progression graph. Facts must be unique, reachable, and revealed by exactly one configured action; action prerequisites must resolve and remain cycle-free.
+- `InspectionService` registers only a validated committed RecoveryResult, resolves ownership server-side, owns memory-only progress, enforces prerequisites, and makes retries idempotent.
+- `DiscoveryProjectionService` converts hidden authoritative records into a recursively frozen view. It never returns generation seeds, guarantee counters, settlement values, or facts that have not been earned.
+- `CollectorFloatService` derives exact range-relative metrics from immutable `originalFloat` plus PartDefinition bounds. Absolute condition, range position, future population rank, and future market value remain distinct concepts.
+- No runtime wiring or endpoint is active. `CollectorDiscoveryInfrastructure` enables validation only; `Inspection` and `RemoteEndpoints` remain false.
+
+See `docs/technical/COLLECTOR_DISCOVERY_FOUNDATION.md` for the exact reveal graph, formulas, and security boundary.
+
 ## Vehicle states
 
 Candidate -> Reserved -> Acquired -> InTransit -> Stored

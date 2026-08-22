@@ -4,9 +4,11 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Phase 2 - Wreck Pools and Recovery Probability Foundation.
+Independent Collector Discovery Foundation (draft, based on validated Phase 2).
 
-Phase 0, the bounded core-domain prototype, and all 481 Master Phase 1 checks remain preserved. The current controlled branch adds server-only recovery pool definitions, deterministic weighted selection and float curves, compatible part blueprints, independent rarity/condition/history axes, immutable recovery results, explicit salvage-guarantee state, preliminary valuation, replay-safe development-memory recovery commits, and gated simulation tooling. `WreckProbabilityInfrastructure` is the only new active flag. Acquisition gameplay remains disabled: no terminal, reveal, crane, client UI, remotes, map, real persistence, live economy, analytics sink, commerce, or multiplayer system runs in this build.
+All 623 validated checks through Phase 2 remain preserved. This isolated branch adds a server-owned inspection progression graph, exact definition-relative collector-float metrics, idempotent owner-authorized memory progress, and a client-safe projection layer that reveals only earned facts. `CollectorDiscoveryInfrastructure` is enabled for domain validation while the active `Inspection` and `RemoteEndpoints` flags remain false. There is no player-facing UI, remote, map, real persistence, live economy, commerce, or production publish.
+
+The separate player-facing crane recovery work remains safely isolated in draft PR #5 and is not part of this branch. It still requires the owner's personal Studio playtest before merge.
 
 ## Source of truth
 
