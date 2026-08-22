@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a bounded schema-v1 memory custody journal with exact write-set staging, authenticated commit acknowledgement, immutable pending indexes, and recovery of unapplied or already-applied atomic vehicle/part bundles.
+- Added 82 recovery checks covering pending and committed hydration, acknowledgement outage, exact replay, partial/conflicted lineage, non-starving batch recovery, capacity, duplicate event IDs, malformed entries, and journal authentication; the complete Studio gate now passes 1,024/1,024.
 - Added atomic server custody transfer for a vehicle and its exact installed-part bundle through the existing transaction boundary, with exact replay, owner authorization, configured vehicle states, operation locks, and frozen batch settlement outputs.
 - Added schema-v1 validated custody write sets, registered immutable-identity fingerprints, and 154 custody checks covering incomplete/duplicate/unrelated bundles, float substitution, stale ownership, lock/state conflicts, sink/capacity/ID failures, and all-or-nothing lineage updates; the complete Studio gate now passes 942/942.
 - Added schema-v1 append-only provenance events and a server-only memory ledger with bounded chains, owner continuity, server-owned event identity/timestamps, exact replay protection, immutable history views, and fail-before-commit sink behavior.

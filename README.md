@@ -4,9 +4,9 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Independent Atomic Custody Foundation (draft, stacked on the validated provenance-ledger branch).
+Independent Custody Journal and Recovery Foundation (draft, stacked on the validated atomic-custody branch).
 
-All 787 checks from the provenance-ledger branch remain preserved. This isolated branch adds an atomic server transaction that moves a vehicle and its exact installed-part set together, with immutable identity fingerprints, operation locks, batch event staging, exact replay, and all-or-nothing sink behavior. `AtomicCustodyInfrastructure` is enabled for domain validation while active gameplay, `RemoteEndpoints`, and `Persistence` remain false. There is no new player-facing UI, remote, map, real persistence, live economy, commerce, or production publish.
+All 942 checks from the atomic-custody branch remain preserved. This isolated branch adds a bounded memory-only write-ahead journal, authenticated commit acknowledgement, and full-bundle recovery/hydration for atomic vehicle-plus-installed-part custody. The complete real local-file Studio gate passes 1,024/1,024. `CustodyJournalInfrastructure` is enabled for domain validation while active gameplay, `RemoteEndpoints`, and `Persistence` remain false. There is no new player-facing UI, remote, map, DataStore, live economy, commerce, or production publish.
 
 The separate player-facing crane recovery work in draft PR #5 and interface/model polish in draft PR #7 remain safely isolated from this branch. They still require the owner's personal Studio playtest before merge.
 

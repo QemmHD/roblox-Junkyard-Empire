@@ -1,6 +1,6 @@
 # Canonical Data Contracts
 
-Status: **Owner-approved Phase 0 baseline, deliberately evolved through the provenance-ledger foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
+Status: **Owner-approved Phase 0 baseline, deliberately evolved through the custody-journal foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events, custody write sets, and custody journal entries begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
 
 ## PlayerProfile
 
@@ -65,6 +65,12 @@ A valid chain begins with creation, preserves entity identity, uses unique event
 Vehicle custody and installed-part custody form one schema-v1 CustodyWriteSet. The transaction request stores vehicle ID, current/destination owner, and a server-resolved set of every installed part ID in its fingerprint. The closed write set stores all corresponding schema-v1 ownership events and schema-v2 record projections; a cross-record validator proves links, owner consistency, cleared locks, and exact bundle membership before any in-memory ledger state changes.
 
 The bundle rejects missing, duplicate, unrelated, stale, locked-by-another-operation, terminal-state, or immutable-identity-substituted records. A matching operation lock is released only in the successful projected result. This remains memory-only infrastructure; it is not a real sale, escrow, or persistence implementation.
+
+## CustodyJournalEntry
+
+CustodyJournalEntry schema v1 is a closed write-ahead envelope around one complete CustodyWriteSet. It stores operation identity, Pending/Committed status, the exact write set, stage timestamp, and an optional commit timestamp. The operation ID and embedded write-set operation must match; staging cannot predate write-set preparation; a Pending entry has no commit timestamp; a Committed entry has a monotonic commit timestamp.
+
+The memory adapter requires the exact expected write set to acknowledge a commit and returns frozen copies. Exact retries replay; changed payload reuse conflicts. Pending and committed entries can hydrate a fresh baseline ledger, while partial or divergent ledger state fails before mutation. This is a server-lifetime test contract, not DataStore durability.
 
 ## InspectionProgress and InspectionView
 
