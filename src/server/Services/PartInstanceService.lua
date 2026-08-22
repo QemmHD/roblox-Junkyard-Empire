@@ -31,6 +31,7 @@ function PartInstanceService.create(definition: any, input: any)
 		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.part_instance.input")
 	end
 	local namespace = "part_instance:" .. definition.definitionId .. ":" .. input.instanceKey
+	local historyId = IdService.newDeterministicUniqueId("history", input.seed, namespace .. ":created")
 	local record = {
 		schemaVersion = 2,
 		uid = IdService.newDeterministicUniqueId("part", input.seed, namespace),
@@ -48,7 +49,7 @@ function PartInstanceService.create(definition: any, input: any)
 		originalVehicleSerial = input.originalVehicleSerial,
 		restoration = { state = "Untouched", visualQuality = 0, historyEventIds = {} },
 		discovery = { discoveredAt = nil, originalDiscovererUserId = nil },
-		provenance = { tagDefinitionIds = copy(input.provenanceTagDefinitionIds or {}), historyEventIds = {} },
+		provenance = { tagDefinitionIds = copy(input.provenanceTagDefinitionIds or {}), historyEventIds = { historyId } },
 		marketData = { lastSalePrice = nil, highestSalePrice = nil, previousOwnerCount = 0, auctionCount = 0 },
 		value = { currencyDefinitionId = "cash", lastEstimatedAmount = nil, valuedAt = input.timestamp },
 		location = copy(input.location),

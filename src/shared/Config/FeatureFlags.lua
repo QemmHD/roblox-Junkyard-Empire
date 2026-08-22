@@ -5,6 +5,7 @@ local FeatureFlags = {
 	FoundationArchitecture = true,
 	WreckProbabilityInfrastructure = true,
 	CollectorDiscoveryInfrastructure = true,
+	ProvenanceInfrastructure = true,
 	CoreDomainPrototype = false,
 	RemoteEndpoints = false,
 	AnalyticsDispatch = false,

@@ -1,0 +1,440 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+
+local ProvenanceConfig = require(Shared.Config.ProvenanceConfig)
+local PartRecordTypes = require(Shared.Types.PartRecordTypes)
+local ProvenanceTypes = require(Shared.Types.ProvenanceTypes)
+local DeepFreeze = require(Shared.Util.DeepFreeze)
+local ErrorCodes = require(Shared.Util.ErrorCodes)
+local Id = require(Shared.Util.Id)
+local Result = require(Shared.Util.Result)
+local ValueValidator = require(Shared.Validation.ValueValidator)
+local PartRecordValidator = require(Shared.Validation.PartRecordValidator)
+local ProvenanceEventValidator = require(Shared.Validation.ProvenanceEventValidator)
+local RecoveryResultValidator = require(Shared.Validation.RecoveryResultValidator)
+local VehicleRecordValidator = require(Shared.Validation.VehicleRecordValidator)
+local IdService = require(script.Parent.IdService)
+
+local ProvenanceLedgerService = {}
+ProvenanceLedgerService.__index = ProvenanceLedgerService
+
+local APPEND_KEYS = {
+	operationId = true,
+	eventDefinitionId = true,
+	actorUserId = true,
+	expectedOwnerUserId = true,
+	newOwnerUserId = true,
+	discoveryDefinitionId = true,
+}
+
+local function copy(value: any): any
+	if type(value) ~= "table" then return value end
+	local result = {}
+	for key, child in value do result[copy(key)] = copy(child) end
+	return result
+end
+
+local function canonical(value: any): string
+	local valueType = type(value)
+	if valueType == "nil" then return "n" end
+	if valueType == "boolean" then return if value then "b1" else "b0" end
+	if valueType == "number" then return "d" .. string.format("%.17g", value) end
+	if valueType == "string" then return "s" .. tostring(#value) .. ":" .. value end
+	if valueType ~= "table" then return "unsupported" end
+	local keys = {}
+	for key in value do table.insert(keys, key) end
+	table.sort(keys, function(first, second) return tostring(first) < tostring(second) end)
+	local fragments = { "t{" }
+	for _, key in keys do
+		table.insert(fragments, canonical(key))
+		table.insert(fragments, canonical(value[key]))
+	end
+	table.insert(fragments, "}")
+	return table.concat(fragments)
+end
+
+local function hasOnlyKeys(value: any, allowed: {[string]: boolean}): boolean
+	if type(value) ~= "table" then return false end
+	for key in value do
+		if type(key) ~= "string" or not allowed[key] then return false end
+	end
+	return true
+end
+
+local function positiveUserId(value: any): boolean
+	return ValueValidator.isNonNegativeInteger(value) and value > 0
+end
+
+local function validEntityIdentity(entityType: any, entityId: any): boolean
+	if entityType == ProvenanceTypes.EntityTypes.Vehicle then return Id.isUniqueId(entityId, "veh") end
+	if entityType == ProvenanceTypes.EntityTypes.Part then return Id.isUniqueId(entityId, "part") end
+	return false
+end
+
+local function entityKey(entityType: string, entityId: string): string
+	return entityType .. ":" .. entityId
+end
+
+local function recordIdentity(record: any)
+	local entityType = ProvenanceTypes.entityTypeForId(record and record.uid)
+	if entityType == ProvenanceTypes.EntityTypes.Vehicle then
+		local validation = VehicleRecordValidator.validate(record)
+		if not validation.ok then return validation end
+		return Result.ok({
+			entityType = entityType,
+			entityId = record.uid,
+			ownerUserId = record.ownerUserId,
+			historyEventIds = record.provenance.historyEventIds,
+		})
+	elseif entityType == ProvenanceTypes.EntityTypes.Part then
+		local validation = PartRecordValidator.validate(record)
+		if not validation.ok then return validation end
+		return Result.ok({
+			entityType = entityType,
+			entityId = record.uid,
+			ownerUserId = record.location.ownerUserId,
+			historyEventIds = record.provenance.historyEventIds,
+		})
+	end
+	return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.record_identity")
+end
+
+local function historyIdsMatch(first: {string}, second: {string}): boolean
+	if #first ~= #second then return false end
+	for index, value in first do
+		if second[index] ~= value then return false end
+	end
+	return true
+end
+
+local function eventsForRecord(events: {any}, entityType: string, entityId: string): {any}
+	local result = {}
+	for _, event in events do
+		if event.entityType == entityType and event.entityId == entityId then table.insert(result, event) end
+	end
+	table.sort(result, function(first, second) return first.sequence < second.sequence end)
+	return result
+end
+
+local function success(value: any, replayed: boolean?)
+	local result = Result.ok(DeepFreeze.copy(value))
+	if replayed then result.replayed = true end
+	return result
+end
+
+function ProvenanceLedgerService.new(options: any?)
+	local requestedMaximum = options and options.maxEventsPerEntity or ProvenanceConfig.MaxEventsPerEntity
+	assert(ValueValidator.isNonNegativeInteger(requestedMaximum)
+		and requestedMaximum >= 1
+		and requestedMaximum <= ProvenanceConfig.MaxEventsPerEntity, "valid maxEventsPerEntity required")
+	local self = setmetatable({}, ProvenanceLedgerService)
+	self._maxEventsPerEntity = requestedMaximum
+	self._clock = options and options.clock or os.time
+	self._eventIdFactory = options and options.eventIdFactory or IdService.newHistoryEventId
+	self._onAppend = options and options.onAppend or nil
+	self._entities = {}
+	self._eventsById = {}
+	self._operations = {}
+	return self
+end
+
+function ProvenanceLedgerService:_prepareRegistration(record: any, events: {any})
+	local identity = recordIdentity(record)
+	if not identity.ok then return identity end
+	local chain = ProvenanceEventValidator.validateChain(events, identity.value.entityType, identity.value.entityId)
+	if not chain.ok then return chain end
+	if #events > self._maxEventsPerEntity
+		or chain.value.ownerUserId ~= identity.value.ownerUserId then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.registration_owner")
+	end
+	local eventIds = {}
+	for _, event in events do table.insert(eventIds, event.eventId) end
+	if not historyIdsMatch(identity.value.historyEventIds, eventIds) then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.registration_history")
+	end
+
+	local key = entityKey(identity.value.entityType, identity.value.entityId)
+	local registrationFingerprint = canonical({
+		ownerUserId = identity.value.ownerUserId,
+		historyEventIds = eventIds,
+		events = events,
+	})
+	local existing = self._entities[key]
+	if existing ~= nil then
+		if existing.registrationFingerprints[registrationFingerprint] then
+			return Result.ok({ existing = true, key = key, state = existing })
+		end
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.registration_conflict")
+	end
+	for _, event in events do
+		local indexed = self._eventsById[event.eventId]
+		if indexed ~= nil and canonical(indexed) ~= canonical(event) then
+			return Result.err(ErrorCodes.CONFLICT, "error.provenance.event_id_collision")
+		elseif indexed ~= nil then
+			return Result.err(ErrorCodes.CONFLICT, "error.provenance.orphaned_event")
+		end
+	end
+	return Result.ok({
+		existing = false,
+		key = key,
+		state = {
+			entityType = identity.value.entityType,
+			entityId = identity.value.entityId,
+			ownerUserId = identity.value.ownerUserId,
+			events = copy(events),
+			historyEventIds = eventIds,
+			registrationFingerprints = { [registrationFingerprint] = true },
+		},
+	})
+end
+
+function ProvenanceLedgerService:_commitRegistration(plan: any)
+	if plan.existing then return end
+	self._entities[plan.key] = plan.state
+	for _, event in plan.state.events do self._eventsById[event.eventId] = copy(event) end
+end
+
+function ProvenanceLedgerService:registerRecord(record: any, events: any)
+	if not ValueValidator.isArray(events) then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.registration_events")
+	end
+	local plan = self:_prepareRegistration(record, events)
+	if not plan.ok then return plan end
+	self:_commitRegistration(plan.value)
+	return success({
+		entityType = plan.value.state.entityType,
+		entityId = plan.value.state.entityId,
+		eventCount = #plan.value.state.events,
+		ownerUserId = plan.value.state.ownerUserId,
+	}, plan.value.existing)
+end
+
+function ProvenanceLedgerService:registerRecovery(recovery: any)
+	local validation = RecoveryResultValidator.validate(recovery)
+	if not validation.ok then return validation end
+	local records = { recovery.vehicleRecord }
+	for _, partRecord in recovery.partRecords do table.insert(records, partRecord) end
+	local plans = {}
+	local registeredEntityCount = 0
+	local eventCount = 0
+	for _, record in records do
+		local entityType = ProvenanceTypes.entityTypeForId(record.uid)
+		if entityType == nil then
+			return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.provenance.recovery_entity")
+		end
+		local events = eventsForRecord(recovery.provenanceEvents, entityType, record.uid)
+		local plan = self:_prepareRegistration(record, events)
+		if not plan.ok then return plan end
+		table.insert(plans, plan.value)
+		if not plan.value.existing then registeredEntityCount += 1 end
+		eventCount += #events
+	end
+	for _, plan in plans do self:_commitRegistration(plan) end
+	return success({
+		registeredEntityCount = registeredEntityCount,
+		entityCount = #records,
+		eventCount = eventCount,
+	}, registeredEntityCount == 0)
+end
+
+local function validateAppendInput(input: any)
+	if not hasOnlyKeys(input, APPEND_KEYS)
+		or not Id.isOperationId(input.operationId)
+		or not positiveUserId(input.actorUserId)
+		or not positiveUserId(input.expectedOwnerUserId) then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.append_input")
+	end
+	local eventIds = ProvenanceTypes.EventDefinitionIds
+	if input.eventDefinitionId == eventIds.Discovered then
+		if not Id.isDefinitionId(input.discoveryDefinitionId) or input.newOwnerUserId ~= nil then
+			return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.discovery_input")
+		end
+	elseif input.eventDefinitionId == eventIds.OwnershipTransferred then
+		if not positiveUserId(input.newOwnerUserId) or input.discoveryDefinitionId ~= nil then
+			return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.ownership_input")
+		end
+	else
+		return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.append_event")
+	end
+	return Result.ok(input)
+end
+
+local function projectRecord(record: any, event: any)
+	local nextRecord = copy(record)
+	table.insert(nextRecord.provenance.historyEventIds, event.eventId)
+	nextRecord.updatedAt = math.max(nextRecord.updatedAt, event.recordedAt)
+	if event.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.Discovered then
+		if event.entityType == ProvenanceTypes.EntityTypes.Vehicle then
+			if nextRecord.provenance.discoveredAt ~= nil or nextRecord.provenance.originalDiscovererUserId ~= nil then
+				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.already_discovered")
+			end
+			nextRecord.provenance.discoveredAt = event.occurredAt
+			nextRecord.provenance.originalDiscovererUserId = event.actorUserId
+		else
+			if nextRecord.discovery.discoveredAt ~= nil or nextRecord.discovery.originalDiscovererUserId ~= nil then
+				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.already_discovered")
+			end
+			nextRecord.discovery.discoveredAt = event.occurredAt
+			nextRecord.discovery.originalDiscovererUserId = event.actorUserId
+		end
+	elseif event.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.OwnershipTransferred then
+		if event.entityType == ProvenanceTypes.EntityTypes.Vehicle then
+			if next(nextRecord.installedPartIds) ~= nil then
+				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.vehicle_transfer_bundle_required")
+			end
+			nextRecord.ownerUserId = event.ownerUserIdAfter
+		else
+			if nextRecord.location.state ~= PartRecordTypes.LocationStates.Inventory then
+				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.part_transfer_location")
+			end
+			nextRecord.location.ownerUserId = event.ownerUserIdAfter
+		end
+		nextRecord.marketData.previousOwnerCount += 1
+	end
+	local validation = if event.entityType == ProvenanceTypes.EntityTypes.Vehicle
+		then VehicleRecordValidator.validate(nextRecord)
+		else PartRecordValidator.validate(nextRecord)
+	if not validation.ok then return validation end
+	return Result.ok(nextRecord)
+end
+
+function ProvenanceLedgerService:append(record: any, input: any)
+	local identity = recordIdentity(record)
+	if not identity.ok then return identity end
+	local inputValidation = validateAppendInput(input)
+	if not inputValidation.ok then return inputValidation end
+	local key = entityKey(identity.value.entityType, identity.value.entityId)
+	local operationKey = input.operationId .. ":" .. key .. ":" .. input.eventDefinitionId
+	local requestFingerprint = canonical({
+		entityType = identity.value.entityType,
+		entityId = identity.value.entityId,
+		eventDefinitionId = input.eventDefinitionId,
+		actorUserId = input.actorUserId,
+		expectedOwnerUserId = input.expectedOwnerUserId,
+		newOwnerUserId = input.newOwnerUserId,
+		discoveryDefinitionId = input.discoveryDefinitionId,
+	})
+	local previousOperation = self._operations[operationKey]
+	if previousOperation ~= nil then
+		if previousOperation.requestFingerprint ~= requestFingerprint then
+			return Result.err(ErrorCodes.CONFLICT, "error.provenance.operation_reused")
+		end
+		return success(previousOperation.outcome, true)
+	end
+
+	local state = self._entities[key]
+	if state == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.provenance.entity") end
+	if not historyIdsMatch(identity.value.historyEventIds, state.historyEventIds)
+		or identity.value.ownerUserId ~= state.ownerUserId then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.stale_record")
+	end
+	if #state.events >= self._maxEventsPerEntity then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.capacity")
+	end
+	if input.expectedOwnerUserId ~= state.ownerUserId then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.expected_owner")
+	end
+	if input.actorUserId ~= state.ownerUserId then
+		return Result.err(ErrorCodes.UNAUTHORIZED, "error.provenance.actor")
+	end
+	if input.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.OwnershipTransferred
+		and input.newOwnerUserId == state.ownerUserId then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.same_owner")
+	end
+
+	local clockOk, clockValue = pcall(self._clock)
+	if not clockOk or not ValueValidator.isNonNegativeInteger(clockValue) then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.provenance.clock")
+	end
+	local previousEvent = state.events[#state.events]
+	local eventTime = math.max(previousEvent.recordedAt, clockValue)
+	local eventIdOk, eventId = pcall(self._eventIdFactory)
+	if not eventIdOk or not Id.isUniqueId(eventId, "history") then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.provenance.event_id")
+	end
+	if self._eventsById[eventId] ~= nil then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.event_id_collision")
+	end
+	local ownerUserIdAfter = if input.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.OwnershipTransferred
+		then input.newOwnerUserId
+		else state.ownerUserId
+	local context = {}
+	if input.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.Discovered then
+		context.discoveryDefinitionId = input.discoveryDefinitionId
+	end
+	local event = {
+		schemaVersion = ProvenanceTypes.CURRENT_SCHEMA_VERSION,
+		eventId = eventId,
+		eventDefinitionId = input.eventDefinitionId,
+		entityType = state.entityType,
+		entityId = state.entityId,
+		sequence = #state.events + 1,
+		previousEventId = previousEvent.eventId,
+		operationId = input.operationId,
+		actorUserId = input.actorUserId,
+		ownerUserIdBefore = state.ownerUserId,
+		ownerUserIdAfter = ownerUserIdAfter,
+		occurredAt = eventTime,
+		recordedAt = eventTime,
+		context = context,
+	}
+	local eventValidation = ProvenanceEventValidator.validate(event)
+	if not eventValidation.ok then return eventValidation end
+	local candidateHistory = copy(state.events)
+	table.insert(candidateHistory, event)
+	local chainValidation = ProvenanceEventValidator.validateChain(candidateHistory, state.entityType, state.entityId)
+	if not chainValidation.ok then return chainValidation end
+	local projected = projectRecord(record, event)
+	if not projected.ok then return projected end
+
+	if self._onAppend then
+		local sinkOk, accepted = pcall(self._onAppend, DeepFreeze.copy(event), DeepFreeze.copy(projected.value))
+		if not sinkOk or accepted == false then
+			return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.event_sink")
+		end
+	end
+	local storedEvent = copy(event)
+	table.insert(state.events, storedEvent)
+	table.insert(state.historyEventIds, event.eventId)
+	state.ownerUserId = ownerUserIdAfter
+	self._eventsById[event.eventId] = storedEvent
+	local outcome = { event = event, record = projected.value }
+	self._operations[operationKey] = {
+		requestFingerprint = requestFingerprint,
+		outcome = copy(outcome),
+	}
+	return success(outcome)
+end
+
+function ProvenanceLedgerService:getHistory(entityType: string, entityId: string)
+	if not validEntityIdentity(entityType, entityId) then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.entity_identity")
+	end
+	local state = self._entities[entityKey(entityType, entityId)]
+	if state == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.provenance.entity") end
+	local chain = ProvenanceEventValidator.validateChain(state.events, entityType, entityId)
+	if not chain.ok then return chain end
+	return success(state.events)
+end
+
+function ProvenanceLedgerService:getEvent(eventId: string)
+	if not Id.isUniqueId(eventId, "history") then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.event_identity")
+	end
+	local event = self._eventsById[eventId]
+	if event == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.provenance.event_missing") end
+	return success(event)
+end
+
+function ProvenanceLedgerService:getCurrentOwner(entityType: string, entityId: string)
+	if not validEntityIdentity(entityType, entityId) then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.entity_identity")
+	end
+	local state = self._entities[entityKey(entityType, entityId)]
+	if state == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.provenance.entity") end
+	return Result.ok(state.ownerUserId)
+end
+
+return ProvenanceLedgerService

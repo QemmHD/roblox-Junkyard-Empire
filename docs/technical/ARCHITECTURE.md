@@ -71,7 +71,7 @@ Services for inventory, market, property, contracts, purchases, LiveOps, and soc
 - `WeightedSelectionService` sorts by immutable entry ID and resolves only from an explicit seed/namespace. Pool version participates in the derived seed; family, trim, vehicle float, damage, parts, history, and originality use isolated streams.
 - `FloatGenerationService` supports uniform, custom weighted-bucket, bimodal, and truncated-normal-like deterministic curves. Permanent part floats are mapped into each PartDefinition's `minFloat`/`maxFloat`; mechanical health remains a separate correlated result.
 - `PartGenerationService` decides presence, compatible definition, originality, matching identity, permanent float/wear, mechanical health, and rare factory-variant status per physical slot. No client input enters the roll.
-- `RecoveryRollService` creates a planning blueprint. `RecoveryGenerationService` materializes a schema-valid InTransit VehicleRecord plus installed PartRecords and commits them into a deeply frozen schema-v1 RecoveryResult.
+- `RecoveryRollService` creates a planning blueprint. `RecoveryGenerationService` materializes a schema-valid InTransit VehicleRecord plus installed PartRecords and commits them into a deeply frozen RecoveryResult. The current result contract is schema v2 because it also contains complete genesis provenance events.
 - `SalvageGuaranteeService` owns explicit pool counters and auditable directives. Rare-tier guarantees filter only family/trim eligibility; history, condition, and component rarity remain independent. High-value candidate-attempt hooks exist but are not enabled in starter balance.
 - `RecoveryService` is a server-only development-memory transaction facade. It resolves seed, cost, access, balance, guarantee state, duplicate protection, and replay through the existing transaction boundary. It does not expose a remote or use real persistence.
 - `RecoverySimulationService` runs the same validated probability blueprint path at scale, measures distributions/economy percentiles, and fails when data-driven ranges are violated.
@@ -87,6 +87,17 @@ See `docs/technical/WRECK_POOLS_AND_RECOVERY.md` for the exact contract and Expl
 - No runtime wiring or endpoint is active. `CollectorDiscoveryInfrastructure` enables validation only; `Inspection` and `RemoteEndpoints` remain false.
 
 See `docs/technical/COLLECTOR_DISCOVERY_FOUNDATION.md` for the exact reveal graph, formulas, and security boundary.
+
+## Provenance ledger foundation
+
+- `ProvenanceEventFactory` creates a validated deterministic genesis event for every vehicle and part produced by recovery generation.
+- `RecoveryResultValidator` proves every record history ID resolves to exactly one source/owner/time-consistent genesis body.
+- `ProvenanceEventValidator` enforces closed fields, typed entity identity, ordered sequence/previous links, unique event IDs, timestamp order, and custody continuity.
+- `ProvenanceLedgerService` atomically registers complete recovery lineage, indexes immutable history, and appends server-resolved discovery or ownership facts with exact operation replay.
+- Installed parts and vehicles with installed-part references cannot use a partial transfer. A later transaction must settle the complete custody bundle atomically.
+- `ProvenanceInfrastructure` enables validation only. No endpoint, real persistence, economy mutation, commerce, or player-facing runtime is active.
+
+See `docs/technical/PROVENANCE_LEDGER_FOUNDATION.md` for the exact event and custody contracts.
 
 ## Vehicle states
 
@@ -113,6 +124,7 @@ The client may request an action and render responsive effects. The server valid
 - `PlayerProfileTypes` plus server-only `PlayerProfileFactory` and `PlayerProfileValidator`
 - `VehicleRecordTypes` and `VehicleRecordValidator`
 - `PartRecordTypes` and `PartRecordValidator`
+- `ProvenanceTypes`, `ProvenanceEventValidator`, and `ProvenanceLedgerService`
 - `TransactionBoundary` and `TransactionValidator`
 - `RemoteSecurityService`, `IntentSchemas`, and `RateLimits`
 - `AnalyticsDispatcher`, `AnalyticsConfig`, and `AnalyticsEventValidator`

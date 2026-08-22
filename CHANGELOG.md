@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added schema-v1 append-only provenance events and a server-only memory ledger with bounded chains, owner continuity, server-owned event identity/timestamps, exact replay protection, immutable history views, and fail-before-commit sink behavior.
+- Upgraded generated RecoveryResult snapshots to schema v2 so every vehicle and part history reference resolves to a deterministic validated genesis event; added 85 provenance checks while preserving all 702 prior checks (787/787 in real local-file Studio).
+- Added custody guardrails that reject partial transfer of installed parts or vehicles still carrying installed-part references; whole-vehicle bundle settlement remains deliberately deferred.
 - Added a server-only collector-discovery foundation on isolated branch `codex/collector-discovery-foundation` while the crane recovery PR remains draft and owner-playtest blocked.
 - Added a validated nine-fact/seven-action inspection graph, owner-authorized idempotent memory progress, exact definition-relative float metrics, and recursively frozen projections that omit all unrevealed and settlement-sensitive facts.
 - Added 79 collector-discovery checks while preserving the complete 623-check Phase 2 gate; a real local-file Studio server run passes 702/702 with zero project Output warnings/errors and no remotes.

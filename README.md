@@ -4,11 +4,11 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Independent Collector Discovery Foundation (draft, based on validated Phase 2).
+Independent Provenance Ledger Foundation (draft, stacked on the validated collector-discovery branch).
 
-All 623 validated checks through Phase 2 remain preserved. This isolated branch adds a server-owned inspection progression graph, exact definition-relative collector-float metrics, idempotent owner-authorized memory progress, and a client-safe projection layer that reveals only earned facts. `CollectorDiscoveryInfrastructure` is enabled for domain validation while the active `Inspection` and `RemoteEndpoints` flags remain false. There is no player-facing UI, remote, map, real persistence, live economy, commerce, or production publish.
+All 702 validated checks through the collector-discovery branch remain preserved. This isolated branch adds complete genesis lineage for generated vehicles and parts plus a bounded append-only memory ledger with strict chain validation, immutable views, exact operation replay, first-discovery projection, and custody guards. `ProvenanceInfrastructure` is enabled for domain validation while active gameplay, `RemoteEndpoints`, and `Persistence` remain false. There is no new player-facing UI, remote, map, real persistence, live economy, commerce, or production publish.
 
-The separate player-facing crane recovery work remains safely isolated in draft PR #5 and is not part of this branch. It still requires the owner's personal Studio playtest before merge.
+The separate player-facing crane recovery work in draft PR #5 and interface/model polish in draft PR #7 remain safely isolated from this branch. They still require the owner's personal Studio playtest before merge.
 
 ## Source of truth
 

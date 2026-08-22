@@ -1,7 +1,7 @@
 --!strict
 
 local RecoveryResultTypes = {
-	CURRENT_SCHEMA_VERSION = 1,
+	CURRENT_SCHEMA_VERSION = 2,
 }
 
 export type RecoveryResult = {
@@ -17,6 +17,7 @@ export type RecoveryResult = {
 	vehicleRecord: any,
 	partRecords: {any},
 	partRecordIds: {string},
+	provenanceEvents: {any},
 	overallFloat: number,
 	conditionBandId: string,
 	mechanicalHealth: number,

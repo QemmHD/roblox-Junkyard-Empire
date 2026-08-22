@@ -14,6 +14,7 @@ local ValueValidator = require(Shared.Validation.ValueValidator)
 local RecoveryResultValidator = require(Shared.Validation.RecoveryResultValidator)
 local VehicleRecordValidator = require(Shared.Validation.VehicleRecordValidator)
 local PartGenerationService = require(script.Parent.PartGenerationService)
+local ProvenanceEventFactory = require(script.Parent.ProvenanceEventFactory)
 local RecoveryRollService = require(script.Parent.RecoveryRollService)
 local SalvageGuaranteeService = require(script.Parent.SalvageGuaranteeService)
 local VehicleInstanceService = require(script.Parent.VehicleInstanceService)
@@ -79,6 +80,24 @@ function RecoveryGenerationService.generate(pool: any, input: any, registry: any
 	vehicleRecord.installedPartIds = materialized.value.installedPartIds
 	local vehicleValidation = VehicleRecordValidator.validate(vehicleRecord)
 	if not vehicleValidation.ok then return vehicleValidation end
+	local provenanceEvents = {}
+	local vehicleGenesis = ProvenanceEventFactory.createGenesis(vehicleRecord, {
+		operationId = input.operationId,
+		sourceDefinitionId = pool.poolId,
+		sourceRegionDefinitionId = pool.sourceRegionDefinitionId,
+	})
+	if not vehicleGenesis.ok then return vehicleGenesis end
+	table.insert(provenanceEvents, vehicleGenesis.value)
+	for _, partRecord in materialized.value.records do
+		local partGenesis = ProvenanceEventFactory.createGenesis(partRecord, {
+			operationId = input.operationId,
+			sourceDefinitionId = pool.poolId,
+			sourceRegionDefinitionId = pool.sourceRegionDefinitionId,
+			relatedVehicleId = vehicleRecord.uid,
+		})
+		if not partGenesis.ok then return partGenesis end
+		table.insert(provenanceEvents, partGenesis.value)
+	end
 
 	local partRecordIds = {}
 	for _, partRecord in materialized.value.records do table.insert(partRecordIds, partRecord.uid) end
@@ -96,6 +115,7 @@ function RecoveryGenerationService.generate(pool: any, input: any, registry: any
 		vehicleRecord = vehicleRecord,
 		partRecords = materialized.value.records,
 		partRecordIds = partRecordIds,
+		provenanceEvents = provenanceEvents,
 		overallFloat = blueprint.overallFloat,
 		conditionBandId = blueprint.conditionBandId,
 		mechanicalHealth = blueprint.preliminaryValue.mechanicalHealth,

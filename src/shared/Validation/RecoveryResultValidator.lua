@@ -4,11 +4,13 @@ local FloatConditionConfig = require(script.Parent.Parent.Config.FloatConditionC
 local RecoveryRarityTypes = require(script.Parent.Parent.Types.RecoveryRarityTypes)
 local RecoveryResultTypes = require(script.Parent.Parent.Types.RecoveryResultTypes)
 local SalvageGuaranteeTypes = require(script.Parent.Parent.Types.SalvageGuaranteeTypes)
+local ProvenanceTypes = require(script.Parent.Parent.Types.ProvenanceTypes)
 local ErrorCodes = require(script.Parent.Parent.Util.ErrorCodes)
 local Id = require(script.Parent.Parent.Util.Id)
 local Result = require(script.Parent.Parent.Util.Result)
 local ValueValidator = require(script.Parent.ValueValidator)
 local PartRecordValidator = require(script.Parent.PartRecordValidator)
+local ProvenanceEventValidator = require(script.Parent.ProvenanceEventValidator)
 local VehicleRecordValidator = require(script.Parent.VehicleRecordValidator)
 
 local RecoveryResultValidator = {}
@@ -23,6 +25,61 @@ local function validGuaranteeState(state: any): boolean
 			or not ValueValidator.isNonNegativeInteger(counter.recoveriesSinceHighValue) then return false end
 	end
 	return true
+end
+
+local function validateGenesisLineage(recovery: any, vehicle: any)
+	if not ValueValidator.isArray(recovery.provenanceEvents)
+		or #recovery.provenanceEvents ~= #recovery.partRecords + 1 then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.recovery_result.provenance_count")
+	end
+	local byEntityId = {}
+	local seenEventIds = {}
+	for _, event in recovery.provenanceEvents do
+		local validation = ProvenanceEventValidator.validate(event)
+		if not validation.ok then return validation end
+		if event.eventDefinitionId ~= ProvenanceTypes.EventDefinitionIds.Created
+			or event.operationId ~= recovery.auditId
+			or event.occurredAt ~= recovery.createdAt
+			or event.recordedAt ~= recovery.createdAt
+			or event.context.sourceDefinitionId ~= recovery.poolId
+			or seenEventIds[event.eventId]
+			or byEntityId[event.entityId] ~= nil then
+			return Result.err(ErrorCodes.CONFLICT, "error.recovery_result.provenance_event")
+		end
+		seenEventIds[event.eventId] = true
+		byEntityId[event.entityId] = event
+	end
+
+	local function validateRecord(record: any, expectedEntityType: string)
+		if type(record.provenance) ~= "table" or #record.provenance.historyEventIds ~= 1 then
+			return Result.err(ErrorCodes.VALIDATION_FAILED, "error.recovery_result.provenance_record")
+		end
+		local event = byEntityId[record.uid]
+		if event == nil or event.entityType ~= expectedEntityType
+			or event.eventId ~= record.provenance.historyEventIds[1]
+			or event.ownerUserIdAfter ~= recovery.playerUserId then
+			return Result.err(ErrorCodes.CONFLICT, "error.recovery_result.provenance_link")
+		end
+		local chain = ProvenanceEventValidator.validateChain({ event }, expectedEntityType, record.uid)
+		if not chain.ok then return chain end
+		return Result.ok(event)
+	end
+
+	local vehicleLineage = validateRecord(vehicle, ProvenanceTypes.EntityTypes.Vehicle)
+	if not vehicleLineage.ok then return vehicleLineage end
+	if vehicleLineage.value.context.sourceRegionDefinitionId ~= vehicle.acquisition.sourceRegionDefinitionId
+		or vehicleLineage.value.context.relatedVehicleId ~= nil then
+		return Result.err(ErrorCodes.CONFLICT, "error.recovery_result.provenance_vehicle_context")
+	end
+	for _, part in recovery.partRecords do
+		local partLineage = validateRecord(part, ProvenanceTypes.EntityTypes.Part)
+		if not partLineage.ok then return partLineage end
+		if partLineage.value.context.sourceRegionDefinitionId ~= vehicle.acquisition.sourceRegionDefinitionId
+			or partLineage.value.context.relatedVehicleId ~= vehicle.uid then
+			return Result.err(ErrorCodes.CONFLICT, "error.recovery_result.provenance_part_context")
+		end
+	end
+	return Result.ok(true)
 end
 
 function RecoveryResultValidator.validate(recovery: any)
@@ -70,6 +127,8 @@ function RecoveryResultValidator.validate(recovery: any)
 		end
 		seen[part.uid] = true
 	end
+	local provenanceValidation = validateGenesisLineage(recovery, vehicle)
+	if not provenanceValidation.ok then return provenanceValidation end
 
 	if type(recovery.originality) ~= "table"
 		or not ValueValidator.isNonNegativeInteger(recovery.originality.originalPartCount)
