@@ -1,5 +1,18 @@
 # Phase 1 - First Playable Gate
 
+## Current bounded milestone
+
+Build `0.1.0-core-loop-prototype` implements the first acquisition-loop proof only:
+
+- deterministic single-family Ironclad Mule wreck generation;
+- server-owned discovery and hidden-trait inspection;
+- server-resolved price, cash, and one-slot acquisition decision;
+- replay-safe acquisition through Candidate → Reserved → Acquired → InTransit → Stored;
+- profile and vehicle ownership retained in development-only memory abstractions;
+- one runtime-only primitive wreck with a sequential touch/keyboard/gamepad ProximityPrompt.
+
+Map production, repairs, sell/keep/scrap, real DataStore persistence, commerce, public remotes, and content expansion remain out of scope for this milestone.
+
 ## Build order
 
 1. Reference vehicle: Ironclad Mule compact pickup, healthy/dirty/worn/repaired states, stable chassis, safe spawn/reset/despawn.
@@ -26,4 +39,3 @@
 - At least 45-50% immediately start another hunt in the prototype setting.
 - Players can explain why the vehicle's value changed.
 - No known critical exploit, data-loss path, or output error remains.
-

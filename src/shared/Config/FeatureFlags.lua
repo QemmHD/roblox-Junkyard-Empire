@@ -2,14 +2,15 @@
 
 local FeatureFlags = {
 	FoundationDiagnostics = true,
+	CoreDomainPrototype = true,
 	RemoteEndpoints = false,
 	AnalyticsDispatch = false,
-	Acquisition = false,
-	Inspection = false,
+	Acquisition = true,
+	Inspection = true,
 	Repairs = false,
 	Disposition = false,
 	Persistence = false,
-	EconomyMutations = false,
+	EconomyMutations = true,
 	Monetization = false,
 	MultiplayerEconomy = false,
 }

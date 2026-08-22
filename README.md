@@ -4,9 +4,9 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Phase 0 - Foundation and Project Control (external ownership verification pending).
+Phase 1 - bounded core-domain prototype.
 
-The current Roblox place is development-only. The private GitHub remote, approved contracts, deterministic source mapping, first-loop analytics dictionary, persistence abstraction, structured errors, and startup validation are established. Phase 1 gameplay remains blocked only on the explicit owner-account and Roblox Community/Group ownership verification recorded in the Phase 0 checklist.
+Phase 0 passed and is merged into `main`. The current feature branch implements only generate wreck, discover, inspect, acquisition decision, acquire, and memory-backed vehicle ownership/state. The placeholder Ironclad Mule is created at runtime; no map, repairs, disposition, real persistence, commerce, or public remote API is included.
 
 ## Source of truth
 

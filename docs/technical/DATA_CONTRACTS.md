@@ -22,6 +22,8 @@ A vehicle has a persistent UUID independent of its immutable content `definition
 
 Display names are content/localization data and never appear as persistent identifiers.
 
+Phase 1 candidates use the approved non-optional `ownerUserId` contract with system custody user ID `1` while in `Candidate`. Successful acquisition replaces custody with the player user ID and walks the existing state machine to `Stored`; the schema remains version 1.
+
 ## PartRecord
 
 A unique part has its own UUID, definition/category/configuration IDs, condition/wear, optional source-vehicle association, compatibility definitions, value metadata, and an explicit location state. Installed parts require both a vehicle UUID and slot definition ID; inventory/pending parts cannot retain installation references.
@@ -33,3 +35,5 @@ Every future important mutation enters through a server transaction request cont
 ## Persistence boundary
 
 Gameplay services will depend on an adapter contract exposing session acquisition/release, load, and save. Load/save require the active session ID so a caller cannot write merely because some server holds a lock. The current `MemoryPersistenceAdapter` exists only for deterministic development tests. `FeatureFlags.Persistence` remains false and no DataStore API is called.
+
+The Phase 1 slice adds a separate validated `MemoryVehicleRepository` so the profile stores only the canonical vehicle UUID reference. Both memory abstractions are server-lifetime development storage, not claims of cross-session persistence.

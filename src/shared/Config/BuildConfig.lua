@@ -2,10 +2,11 @@
 
 local BuildConfig = {
 	Environment = "Development",
-	BuildVersion = "0.0.3-phase-0-gate",
-	ContentVersion = 1,
+	Phase = 1,
+	BuildVersion = "0.1.0-core-loop-prototype",
+	ContentVersion = 2,
 	SchemaVersion = 1,
-	FeatureFlagVersion = 1,
+	FeatureFlagVersion = 2,
 	DataStoreNamespace = "JunkyardEmpire_Development_v1",
 	DebugEnabled = true,
 }
