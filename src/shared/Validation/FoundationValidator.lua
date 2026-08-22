@@ -67,6 +67,9 @@ function FoundationValidator.validate()
 	if FeatureFlags.CustodySnapshotInfrastructure ~= true then
 		return Result.err("FOUNDATION_CUSTODY_SNAPSHOT_FLAGS", "error.foundation.custody_snapshot_flags")
 	end
+	if FeatureFlags.CustodyStartupRecoveryInfrastructure ~= true then
+		return Result.err("FOUNDATION_CUSTODY_STARTUP_RECOVERY_FLAGS", "error.foundation.custody_startup_recovery_flags")
+	end
 
 	for _, flagName in deferredFlags do
 		if FeatureFlags[flagName] ~= false then

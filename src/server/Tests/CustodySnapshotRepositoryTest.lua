@@ -166,8 +166,10 @@ function CustodySnapshotRepositoryTest.run(): number
 		checks += 1
 	end
 
-	check(BuildConfig.BuildVersion == "0.4.6-custody-snapshot-repository", "snapshot build version must be explicit")
-	check(BuildConfig.FeatureFlagVersion == 10 and FeatureFlags.CustodySnapshotInfrastructure, "snapshot infrastructure must be versioned and enabled")
+	check(BuildConfig.BuildVersion == "0.4.6-custody-snapshot-repository"
+		or BuildConfig.BuildVersion == "0.4.7-custody-startup-recovery", "snapshot build must remain on an approved descendant")
+	check((BuildConfig.FeatureFlagVersion == 10 or BuildConfig.FeatureFlagVersion == 11)
+		and FeatureFlags.CustodySnapshotInfrastructure, "snapshot infrastructure must remain versioned and enabled")
 	check(FeatureFlags.CustodyStateHydrationInfrastructure and FeatureFlags.CustodyJournalInfrastructure, "snapshot infrastructure must preserve parent custody flags")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "snapshot slice must not enable remotes, real persistence, or economy mutation")
 	check(CustodySnapshotTypes.CURRENT_SCHEMA_VERSION == 1, "custody snapshot must be schema-versioned")

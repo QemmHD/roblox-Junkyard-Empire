@@ -10,6 +10,7 @@ local FeatureFlags = {
 	CustodyJournalInfrastructure = true,
 	CustodyStateHydrationInfrastructure = true,
 	CustodySnapshotInfrastructure = true,
+	CustodyStartupRecoveryInfrastructure = true,
 	CoreDomainPrototype = false,
 	RemoteEndpoints = false,
 	AnalyticsDispatch = false,
