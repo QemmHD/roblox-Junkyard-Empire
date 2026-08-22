@@ -2,11 +2,11 @@
 
 local BuildConfig = {
 	Environment = "Development",
-	Phase = 2,
-	BuildVersion = "0.4.0-phase-2-wreck-pools",
+	Phase = 3,
+	BuildVersion = "0.5.0-phase-3-crane-vertical-slice",
 	ContentVersion = 4,
 	SchemaVersion = 2,
-	FeatureFlagVersion = 4,
+	FeatureFlagVersion = 5,
 	DataStoreNamespace = "JunkyardEmpire_Development_v1",
 	DebugEnabled = true,
 }

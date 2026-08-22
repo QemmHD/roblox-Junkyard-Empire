@@ -66,11 +66,11 @@ function PhaseOneCoreLoopTest.run(): number
 		checks += 1
 	end
 
-	check(BuildConfig.Phase >= 1 and BuildConfig.Phase <= 2, "build must preserve Phase 1 contracts")
+	check(BuildConfig.Phase >= 1 and BuildConfig.Phase <= 3, "build must preserve Phase 1 contracts")
 	check(BuildConfig.SchemaVersion == 2, "foundation record schema version must be explicit")
 	check(FeatureFlags.FoundationArchitecture, "master foundation flag must be enabled")
-	check(not FeatureFlags.CoreDomainPrototype and not FeatureFlags.Acquisition and not FeatureFlags.Inspection and not FeatureFlags.EconomyMutations, "superseded prototype runtime must remain disabled")
-	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.Monetization, "later platform systems must remain disabled")
+	check(not FeatureFlags.CoreDomainPrototype and not FeatureFlags.Inspection and not FeatureFlags.EconomyMutations, "superseded prototype runtime and deferred inspection/economy mutation must remain disabled")
+	check((not FeatureFlags.RemoteEndpoints or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice)) and not FeatureFlags.Persistence and not FeatureFlags.Monetization, "only the approved Phase 3 intent endpoint may be active; persistence and commerce remain disabled")
 
 	local invalidGeneration = WreckGenerator.generate(-1, 1000)
 	check(invalidGeneration.code == ErrorCodes.VALIDATION_FAILED, "negative wreck seed must fail")

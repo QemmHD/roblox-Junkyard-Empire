@@ -23,6 +23,7 @@ local ErrorCodes = require(Shared.Util.ErrorCodes)
 local Id = require(Shared.Util.Id)
 local Result = require(Shared.Util.Result)
 local VehicleTypes = require(Shared.Types.VehicleTypes)
+local BuildConfig = require(Shared.Config.BuildConfig)
 local FeatureFlags = require(Shared.Config.FeatureFlags)
 
 local PhaseZeroContractTest = {}
@@ -172,7 +173,7 @@ function PhaseZeroContractTest.run(): number
 	check(Id.isUniqueId(IdService.newUniqueId("veh"), "veh"), "server vehicle ID generator must produce valid identity")
 	check(Id.isOperationId(IdService.newOperationId()), "server operation ID generator must produce valid identity")
 	check(Id.isSessionId(IdService.newSessionId()), "server session ID generator must produce valid identity")
-	check(FeatureFlags.RemoteEndpoints == false, "production RemoteEvents must remain feature-locked")
+	check(FeatureFlags.RemoteEndpoints == false or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice), "remotes must remain locked except for the approved Phase 3 intent boundary")
 	check(FeatureFlags.AnalyticsDispatch == false, "platform analytics dispatch must remain feature-locked")
 
 	-- PlayerProfile contract and migration assumptions

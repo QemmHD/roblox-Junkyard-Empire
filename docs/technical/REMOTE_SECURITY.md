@@ -1,6 +1,23 @@
 # Remote Security Contract
 
-No RemoteEvents or RemoteFunctions are created in Master Phase 1. The reusable Phase 0 contract and legacy acquisition-intent fixtures remain regression-tested, but `RemoteEndpoints` and all gameplay flags are false.
+Phase 3 creates exactly two runtime-only endpoints because the player-facing UI genuinely requires a client/server boundary:
+
+- `ReplicatedStorage.JunkyardEmpireRemotes.RecoveryIntent` - RemoteFunction for exact named intent requests and client-safe results.
+- `ReplicatedStorage.JunkyardEmpireRemotes.RecoveryState` - RemoteEvent for server-to-client presentation/state notifications only.
+
+The folder and both endpoints are created on Play and are absent again in Edit mode. No other RemoteEvent or RemoteFunction is created by project code.
+
+## Phase 3 exact intents
+
+- `request_experience_state {}`
+- `view_recovery_source { poolId }`
+- `request_crane_recovery { operationId, poolId, reducedMotion }`
+- `request_reveal_skip { recoveryOperationId }`
+- `request_store_vehicle { operationId, recoveryOperationId }`
+- `request_quick_sell_vehicle { operationId, recoveryOperationId }`
+- `request_property_upgrade { operationId, upgradeId }`
+
+Unknown and extra fields fail. Clients cannot submit cost, balance, seed, probability, result, rarity, condition, history, value, sale amount, capacity, ownership, or state. Recovery and property-upgrade intents also require server-measured proximity; recovery requires an available active lot/intake. Store, Quick Sell, upgrade, and recovery settlement run through replay-safe transaction boundaries and server-owned session state. Per-intent token buckets reject spam.
 
 ## Intent model
 
@@ -21,5 +38,5 @@ Every future endpoint must:
 8. return a structured client-safe result;
 9. log rejection codes without exposing internals.
 
-The legacy `request_purchase_vehicle` fixture intentionally accepts only `operationId` and `vehicleId`; a client-provided `pricePaid` field fails validation. It is not an active endpoint in this build. Phase 2 terminal/crane intents require separately approved schemas and context checks.
+The legacy `request_purchase_vehicle` fixture intentionally accepts only `operationId` and `vehicleId`; a client-provided `pricePaid` field fails validation. It is not an active endpoint in this build.
 

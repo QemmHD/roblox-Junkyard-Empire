@@ -9,14 +9,11 @@ local ContentRegistryValidator = require(script.Parent.ContentRegistryValidator)
 
 local FoundationValidator = {}
 
-local deferredFlags = {
+local alwaysDeferredFlags = {
 	"CoreDomainPrototype",
-	"RemoteEndpoints",
 	"AnalyticsDispatch",
-	"Acquisition",
 	"Inspection",
 	"Repairs",
-	"Disposition",
 	"Persistence",
 	"EconomyMutations",
 	"Monetization",
@@ -39,19 +36,32 @@ function FoundationValidator.validate()
 		end
 	end
 
-	if (BuildConfig.Phase ~= 1 and BuildConfig.Phase ~= 2)
+	if (BuildConfig.Phase < 1 or BuildConfig.Phase > 3)
 		or FeatureFlags.FoundationArchitecture ~= true
 		or FeatureFlags.FoundationDiagnostics ~= true then
 		return Result.err("FOUNDATION_PHASE_ONE_FLAGS", "error.foundation.phase_one_flags")
 	end
-	if BuildConfig.Phase == 2 and FeatureFlags.WreckProbabilityInfrastructure ~= true then
+	if BuildConfig.Phase >= 2 and FeatureFlags.WreckProbabilityInfrastructure ~= true then
 		return Result.err("FOUNDATION_PHASE_TWO_FLAGS", "error.foundation.phase_two_flags")
 	end
 
-	for _, flagName in deferredFlags do
+	for _, flagName in alwaysDeferredFlags do
 		if FeatureFlags[flagName] ~= false then
 			return Result.err("FOUNDATION_SCOPE_LOCK", "error.foundation.scope_lock")
 		end
+	end
+	if BuildConfig.Phase <= 2 then
+		for _, flagName in { "RemoteEndpoints", "Acquisition", "Disposition" } do
+			if FeatureFlags[flagName] ~= false then
+				return Result.err("FOUNDATION_SCOPE_LOCK", "error.foundation.scope_lock")
+			end
+		end
+	elseif FeatureFlags.CraneRecoveryVerticalSlice ~= true
+		or FeatureFlags.PropertyUpgradePrototype ~= true
+		or FeatureFlags.RemoteEndpoints ~= true
+		or FeatureFlags.Acquisition ~= true
+		or FeatureFlags.Disposition ~= true then
+		return Result.err("FOUNDATION_PHASE_THREE_FLAGS", "error.foundation.phase_three_flags")
 	end
 
 	local contentValidation = ContentRegistryValidator.validate(ContentRegistry)
@@ -68,7 +78,7 @@ function FoundationValidator.validate()
 	end
 
 	return Result.ok({
-		checks = 8 + #deferredFlags,
+		checks = 13 + #alwaysDeferredFlags,
 		environment = BuildConfig.Environment,
 		buildVersion = BuildConfig.BuildVersion,
 		vehicleDefinitionCount = contentValidation.value.vehicleCount,

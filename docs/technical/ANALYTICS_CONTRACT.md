@@ -25,4 +25,20 @@ Durations are finite non-negative numbers. Counts and prices are non-negative in
 
 Changing an event's meaning or property contract requires a new event version. Do not silently reinterpret an existing version.
 
+## Phase 3 recovery presentation dictionary
+
+- `terminal_opened` v1: required `terminal_id`.
+- `recovery_source_viewed` v1: required `pool_id`.
+- `recovery_started` v1: required `pool_id`, `cost_amount`, `currency_definition_id`, and `is_second_recovery`.
+- `recovery_committed` v1: required `operation_id`, `vehicle_id`, `pool_id`, and `rarity_tier`.
+- `reveal_started` v1: required `operation_id` and `reduced_motion`.
+- `reveal_skipped` and `reveal_completed` v1: required `operation_id`.
+- `crane_delivery_started` and `crane_delivery_completed` v1: required `operation_id` and `vehicle_id`.
+- `vehicle_stored` v1: required `vehicle_id`, `recovery_operation_id`, `storage_used`, and `storage_capacity`.
+- `vehicle_quick_sold` v1: required `vehicle_id`, `recovery_operation_id`, `amount`, and `currency_definition_id`.
+- `second_recovery_started` v1: required `pool_id`.
+- `property_upgrade_purchased` v1: required `operation_id`, `upgrade_id`, `cost_amount`, and `currency_definition_id`.
+
+All Phase 3 events pass through the same strict property validator and an injected development-memory sink. They do not leave the Studio server.
+
 `AnalyticsDispatcher` targets only injected test sinks. `FeatureFlags.AnalyticsDispatch` remains false, so no production analytics API is called.

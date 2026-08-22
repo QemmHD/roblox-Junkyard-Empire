@@ -78,6 +78,18 @@ Services for inventory, market, property, contracts, purchases, LiveOps, and soc
 
 See `docs/technical/WRECK_POOLS_AND_RECOVERY.md` for the exact contract and Explorer layout.
 
+## Phase 3 crane recovery vertical slice
+
+- `RecoveryExperienceService` composes the existing Phase 2 recovery authority with a development-memory player session, presentation state machine, disposition transactions, storage capacity, one property upgrade, and validated analytics. It never rerolls or edits a committed `RecoveryResult`.
+- `PhaseThreeRuntime.server.lua` creates one `RecoveryIntent` RemoteFunction and one server-to-client `RecoveryState` RemoteEvent only while Play is running. Exact intent schemas, per-player rate limits, proximity checks, active-lot state, operation IDs, and transaction replay protection keep the client untrusted.
+- `RecoverySourceViewService` derives player-facing cost, rarity odds, damage/part risks, and guarantee progress directly from the validated server pool definitions. The UI owns no parallel odds table.
+- `PhaseThreeWorldBuilder` creates the bounded test yard under `Workspace.JunkyardEmpirePhase3Runtime`, marked `RuntimeOnly=true` and `ProductionMap=false`. The terminal, functional lot, gantry, garage, central salvage, five future-lot shells, intake, disposition point, and upgrade are procedural primitives that disappear on Stop.
+- `VehicleProxyFactory` supplies five clearly temporary fictional body silhouettes for presentation. The underlying authoritative production definition remains Ironclad Mule, and the UI labels both the committed result and its prototype visual.
+- `RecoveryUIController`, `RecoveryPresentationController`, and `AudioController` own responsive presentation only. They render server views, request intent, respect `GuiService.ReducedMotionEnabled`, provide gamepad selection and touch-safe targets, and cannot submit price, value, ownership, rarity, condition, seed, or outcome.
+- Delivery uses an authored anchored trolley/cable/hook path with a controlled landing bounce, dust, and audio. If preparation or animation throws, the server places the same committed result safely at intake and resumes at disposition.
+
+See `docs/technical/CRANE_RECOVERY_VERTICAL_SLICE.md` for the exact runtime, intent, recovery, and scope contracts.
+
 ## Vehicle states
 
 Candidate -> Reserved -> Acquired -> InTransit -> Stored
