@@ -159,7 +159,7 @@ function MasterFoundationTest.run(): number
 	end
 
 	-- Controlled master-foundation scope.
-	check(BuildConfig.BuildVersion == "0.3.0-master-foundation" or BuildConfig.BuildVersion == "0.4.0-phase-2-wreck-pools" or BuildConfig.BuildVersion == "0.5.0-phase-3-crane-vertical-slice", "master foundation must remain on an approved descendant build")
+	check(BuildConfig.BuildVersion == "0.3.0-master-foundation" or BuildConfig.BuildVersion == "0.4.0-phase-2-wreck-pools" or BuildConfig.BuildVersion == "0.5.0-phase-3-crane-vertical-slice" or BuildConfig.BuildVersion == "0.5.1-phase-3-interface-model-polish", "master foundation must remain on an approved descendant build")
 	check(BuildConfig.SchemaVersion == 2 and BuildConfig.ContentVersion >= 3, "schema and content versions must be independent")
 	check(FeatureFlags.FoundationArchitecture, "foundation architecture must be enabled")
 	check(not FeatureFlags.CoreDomainPrototype and (not FeatureFlags.RemoteEndpoints or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice)), "superseded prototype must remain disabled and remotes require approved Phase 3 scope")

@@ -63,7 +63,7 @@ function PhaseTwoWreckPoolTest.run(): number
 
 	-- Phase and platform locks.
 	check(BuildConfig.Phase >= 2 and BuildConfig.Phase <= 3, "build must preserve Phase 2 probability contracts")
-	check(BuildConfig.BuildVersion == "0.4.0-phase-2-wreck-pools" or BuildConfig.BuildVersion == "0.5.0-phase-3-crane-vertical-slice", "Phase 2 must run only in an approved build descendant")
+	check(BuildConfig.BuildVersion == "0.4.0-phase-2-wreck-pools" or BuildConfig.BuildVersion == "0.5.0-phase-3-crane-vertical-slice" or BuildConfig.BuildVersion == "0.5.1-phase-3-interface-model-polish", "Phase 2 must run only in an approved build descendant")
 	check(FeatureFlags.WreckProbabilityInfrastructure, "wreck probability infrastructure must be enabled")
 	check((not FeatureFlags.Acquisition and not FeatureFlags.RemoteEndpoints) or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice), "player-facing acquisition and remotes require the approved Phase 3 slice")
 	check(not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations and not FeatureFlags.Monetization, "persistence, live economy, and commerce must remain disabled")
