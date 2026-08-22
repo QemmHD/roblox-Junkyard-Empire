@@ -1,6 +1,6 @@
 # Canonical Data Contracts
 
-Status: **Owner-approved Phase 0 baseline, deliberately evolved through the Phase 2 probability foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; transaction, definition, wreck-pool, salvage-guarantee, and recovery-result records begin at schema v1. Existing record schemas did not change in Phase 2, so no new migration was required.
+Status: **Owner-approved Phase 0 baseline, deliberately evolved through the provenance-ledger foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
 
 ## PlayerProfile
 
@@ -48,9 +48,17 @@ WreckPoolDefinition schema v1 is server-only and immutable. It stores pool ID/ve
 
 ## RecoveryResult
 
-RecoveryResult schema v1 is the immutable award snapshot created before any future reveal or crane presentation. It links audit/transaction ID, player, pool ID/version, generation seed, selected vehicle/configuration, an owned InTransit VehicleRecord, installed PartRecords, permanent float/mechanical/originality/history facts, separated rarity metadata, preliminary planning value, guarantee state before/after, and timestamp. Presentation close, skip, disconnect, or retry cannot mutate or reroll this snapshot.
+RecoveryResult schema v2 is the immutable award snapshot created before any future reveal or crane presentation. It links audit/transaction ID, player, pool ID/version, generation seed, selected vehicle/configuration, an owned InTransit VehicleRecord, installed PartRecords, complete genesis provenance event bodies, permanent float/mechanical/originality/history facts, separated rarity metadata, preliminary planning value, guarantee state before/after, and timestamp. Presentation close, skip, disconnect, or retry cannot mutate or reroll this snapshot.
+
+Every generated vehicle and part has exactly one creation event at award time. Record history IDs, event bodies, source/region, related vehicle, owner, timestamp, and recovery audit must agree before the result validates.
 
 Starter recovery costs and preliminary/quick-sell values are development planning metadata, not a production economy or persistence claim.
+
+## ProvenanceEvent
+
+ProvenanceEvent schema v1 is an append-only historical fact for one vehicle or part. It carries a unique history UUID, fixed event definition, sequence, previous-event ID, idempotency operation, server-resolved actor, before/after custody, server timestamps, and closed context. Current event definitions cover creation, first discovery, and ownership transfer.
+
+A valid chain begins with creation, preserves entity identity, uses unique event IDs, remains time ordered, and carries owner continuity. The memory ledger exposes no rewrite/delete operation. A later persistent adapter must store an event and its projected record atomically; this build does not claim cross-session durability.
 
 ## InspectionProgress and InspectionView
 

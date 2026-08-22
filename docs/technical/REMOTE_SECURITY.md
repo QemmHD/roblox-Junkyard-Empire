@@ -4,6 +4,8 @@ No RemoteEvents or RemoteFunctions are created in Master Phase 1. The reusable P
 
 The `0.4.1-collector-discovery-foundation` branch also creates no remote. `InspectionService` accepts only server-resolved actor context, an authoritative registered vehicle ID, and a semantic action definition ID. Its `DiscoveryProjectionService` establishes the redaction boundary a later endpoint may return, but endpoint construction, proximity, rate limiting, and live UI wiring remain disabled.
 
+The `0.4.2-provenance-ledger-foundation` branch also creates no remote. Its ledger accepts only server-internal semantic append inputs; callers cannot submit event IDs, entity IDs, prior owner, timestamps, sequence, previous-event links, or arbitrary metadata. Any future endpoint must resolve actor and authoritative record before invoking this service through a transaction boundary.
+
 ## Intent model
 
 Clients request intent; servers decide outcomes.
