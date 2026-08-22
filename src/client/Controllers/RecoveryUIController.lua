@@ -1126,7 +1126,7 @@ function RecoveryUIController:showToast(textValue: string, tone: string?)
 		Position = UDim2.new(0.5, 0, 1, targetOffset),
 	}):Play()
 	local marker = textValue
-	task.delay(3.4, function()
+	task.delay(4.6, function()
 		if self._toastText.Text == marker then self._toast.Visible = false end
 	end)
 end
