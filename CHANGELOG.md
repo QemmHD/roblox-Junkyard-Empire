@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a bounded memory-only custody startup recovery planner with deterministic snapshot enumeration, round-robin fairness, one-attempt-per-run transient retries, permanent/retry-exhausted quarantine, and immutable schema-v1 reports.
+- Added 80 startup orchestration checks covering non-starvation, retry exhaustion, quarantine isolation, report tampering, budgets, clock degradation, repository faults, run/report bounds, and real two-vehicle snapshot recovery; the complete Studio gate now passes 1,305/1,305.
 - Added a schema-v1 authoritative custody snapshot that binds baseline RecoveryResult lineage, the exact journal write set, and its Pending/Failed/Committed transaction record into one bounded restart input.
 - Added an immutable memory snapshot repository, persisted journal hydration, read-only ledger/transaction preflights, exact service binding, and 104 adversarial snapshot/restart checks; the complete Studio gate now passes 1,225/1,225.
 - Added authoritative transaction hydration and evidence-gated custody reconciliation for fresh server-domain state, including read-only journal/fingerprint preflight, exact terminal replay, strict service binding, and a dedicated recoverable completion-failure code.

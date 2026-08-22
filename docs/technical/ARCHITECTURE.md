@@ -145,6 +145,18 @@ See `docs/technical/CUSTODY_STATE_HYDRATION.md` for the restart flow and reconci
 
 See `docs/technical/CUSTODY_SNAPSHOT_REPOSITORY.md` for the complete snapshot matrix and hydration boundary.
 
+## Custody startup recovery planner foundation
+
+- `MemoryCustodySnapshotRepository` exposes only a validated, sorted, deeply frozen operation index; snapshot bodies still load and validate independently inside the hydration service.
+- `CustodyStartupRecoveryPlanner` distrusts repository order, validates/deduplicates the bounded index, and invokes the existing snapshot hydrate/reconcile path once per selected operation.
+- A deterministic round-robin cursor prevents later operation IDs from starving when a configured run budget is smaller than the index.
+- Transient infrastructure failures receive one attempt per explicit run and quarantine after the configured third failure. Permanent validation, authorization, state, and conflict failures quarantine immediately.
+- One bad or throwing operation cannot stop later independent operations in the same run. Quarantined operations are reported but not executed again.
+- Every run produces a closed, frozen, bounded report. Report IDs, counts, order, attempts, failures, timestamps, and quarantine records validate independently; a completion-clock outage degrades the timestamp without discarding completed recovery evidence.
+- This planner is not automatically wired to server startup and does not dispatch analytics, persist reports, clear quarantine, or coordinate multiple servers.
+
+See `docs/technical/CUSTODY_STARTUP_RECOVERY_PLANNER.md` for retry classification, fairness, and report contracts.
+
 ## Vehicle states
 
 Candidate -> Reserved -> Acquired -> InTransit -> Stored
@@ -174,6 +186,7 @@ The client may request an action and render responsive effects. The server valid
 - `CustodyWriteSetTypes`, `CustodyJournalTypes`, their validators, and `CustodyRecoveryService`
 - `CustodyRecoveryTypes`, `CustodyRecoveryOutcomeValidator`, and transaction hydration/reconciliation
 - `CustodySnapshotTypes`, `CustodySnapshotValidator`, and `CustodySnapshotHydrationService`
+- `CustodyRecoveryPlannerTypes`, `CustodyRecoveryPlannerValidator`, and `CustodyStartupRecoveryPlanner`
 - `TransactionBoundary` and `TransactionValidator`
 - `RemoteSecurityService`, `IntentSchemas`, and `RateLimits`
 - `AnalyticsDispatcher`, `AnalyticsConfig`, and `AnalyticsEventValidator`

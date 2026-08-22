@@ -1,6 +1,6 @@
 # Canonical Data Contracts
 
-Status: **Owner-approved Phase 0 baseline, deliberately evolved through the custody snapshot repository foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events, custody write sets, custody journal entries, custody recovery outcomes, and custody snapshots begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
+Status: **Owner-approved Phase 0 baseline, deliberately evolved through the custody startup recovery planner foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events, custody write sets, custody journal entries, custody recovery outcomes, custody snapshots, startup recovery reports, and quarantine records begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
 
 ## PlayerProfile
 
@@ -89,6 +89,14 @@ The validator independently rebuilds the post-transfer vehicle and every post-tr
 Pending transactions may pair with Pending or Committed journals. Recoverable Failed transactions are limited to persistence unavailability, or `RECOVERY_REQUIRED` with a Committed journal. A Committed transaction requires a Committed journal. Rejected or unrelated Failed transactions cannot be elevated through a snapshot.
 
 The memory repository never replaces a different snapshot under an existing operation ID. It returns deep-frozen copies and exact replays only. This contract does not claim DataStore durability or authorize a client projection.
+
+## StartupRecoveryReport and QuarantineRecord
+
+StartupRecoveryReport schema v1 is a closed, server-only summary of one bounded explicit planner run. It stores a unique run operation ID, monotonic start/completion timestamps, completion-clock degradation state, listed/considered/attempted/recovered/replayed/deferred/quarantined/skipped/remaining counts, and a sorted entry for each considered snapshot operation. Counts must exactly recompute from entries.
+
+Entry states are `Recovered`, `Replayed`, `Deferred`, or `Quarantined`. Success entries cannot carry a failure. Deferred entries must represent a real attempt and a known failure. A Quarantined entry may represent the attempt that entered quarantine or a later run that deliberately skipped the stored quarantine record.
+
+QuarantineRecord schema v1 stores only operation ID, attempt count, known failure code/message key, and quarantine timestamp. It contains no vehicle, part, float, ownership, balance, or player-facing data. The memory planner exposes a sorted deep-frozen view and no clear/delete API.
 
 ## InspectionProgress and InspectionView
 

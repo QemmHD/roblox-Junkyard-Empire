@@ -4,9 +4,9 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Independent Custody Snapshot Repository Foundation (draft, stacked on the validated custody-state hydration branch).
+Independent Custody Startup Recovery Planner Foundation (draft, stacked on the validated custody-snapshot branch).
 
-All 1,121 checks from the custody-state hydration branch remain preserved. This isolated branch adds a closed custody snapshot contract, a bounded append-only memory repository, journal/ledger/transaction hydration preflights, and one recovery coordinator that rejects any inconsistent vehicle, installed part, lineage, journal, or transaction state before mutation. The complete real local-file Studio gate passes 1,225/1,225. `CustodySnapshotInfrastructure` is enabled for domain validation while active gameplay, `RemoteEndpoints`, and `Persistence` remain false. There is no new player-facing UI, remote, map, DataStore, live economy, commerce, or production publish.
+All 1,225 checks from the custody-snapshot branch remain preserved. This isolated branch adds deterministic bounded startup enumeration, round-robin fairness under reduced per-run budgets, transient retry accounting, permanent/retry-exhausted quarantine, and frozen schema-v1 recovery reports. The complete real local-file Studio gate passes 1,305/1,305. `CustodyStartupRecoveryInfrastructure` is enabled for domain validation while active gameplay, `RemoteEndpoints`, `AnalyticsDispatch`, and `Persistence` remain false. There is no new player-facing UI, remote, map, DataStore, live economy, commerce, or production publish.
 
 The separate player-facing crane recovery work in draft PR #5 and interface/model polish in draft PR #7 remain safely isolated from this branch. They still require the owner's personal Studio playtest before merge.
 
