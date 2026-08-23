@@ -4,11 +4,11 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Independent Part Removal Foundation (draft, stacked on the validated atomic-custody branch).
+Recovery, Discovery, and Part Removal Integration (controlled draft branch).
 
-All 942 checks from the atomic-custody branch remain preserved. This isolated branch moves one exact discovered `ItemInstance` from an owned vehicle slot into abstract player part storage through a two-record atomic write set. It clears the vehicle installation link, changes the same part's location, appends paired provenance evidence, preserves permanent collector identity, and returns a closed client-safe receipt. `PartRemovalInfrastructure` is enabled for domain validation while active gameplay, `RemoteEndpoints`, and `Persistence` remain false. There is no new player-facing UI, remote, map, real persistence, live economy, commerce, or production publish.
+This branch combines only the validated PR #16 recovery-to-discovery domain slice and PR #17 atomic part-removal foundation. It preserves both immutable RecoveryResult registration and exact-part movement contracts while adding no player-facing UI, remote, map, real persistence, live economy, commerce, or production publish. Active gameplay, `RemoteEndpoints`, and `Persistence` remain false.
 
-The separate player-facing crane/interface work remains safely isolated and still requires the owner's personal Studio playtest before merge. Recovery-to-discovery integration also remains a separate reviewable dependency rather than being merged into this branch blindly.
+The player-facing crane and interface branches remain safely isolated and still require the owner's personal Studio and iPhone review before merge. This branch exists to connect authoritative server state only; it does not replace or silently merge the owner-gated presentation work.
 
 ## Source of truth
 

@@ -122,6 +122,18 @@ See `docs/technical/ATOMIC_CUSTODY_FOUNDATION.md` for the exact transaction and 
 
 See `docs/technical/PART_REMOVAL_FOUNDATION.md` for the exact movement and security invariants.
 
+## Recovery-to-discovery integration
+
+- `RecoveryDiscoveryIntegrationService` composes the existing recovery, inspection, and provenance contracts without copying their authoritative records.
+- A fully validated immutable RecoveryResult is registered under operation, vehicle, and part locks. Exact retries replay; changed facts or identity reuse conflict.
+- Inspection registration precedes atomic genesis-ledger registration. A provenance failure removes a newly created inspection registration, and exceptions fail closed with locks released.
+- `RecoveryService` exposes an optional server-only pre-settlement integration gate. A rejected gate result prevents the memory recovery charge and commit.
+- The schema-v1 registration receipt is recursively frozen server evidence. It must not be used as the client projection because it contains slot-to-part identity before inspection earns that fact.
+- Player reads continue through `DiscoveryProjectionService`, so unrevealed collector facts remain absent and the reveal presentation cannot determine recovery reality.
+- `RecoveryDiscoveryIntegrationInfrastructure` enables this composition only. Remotes, active acquisition/inspection runtime, persistence, economy mutations, commerce, and final UI remain disabled.
+
+See `docs/technical/RECOVERY_DISCOVERY_INTEGRATION.md` for the integration, rollback, receipt, and reveal-boundary contracts.
+
 ## Vehicle states
 
 Candidate -> Reserved -> Acquired -> InTransit -> Stored

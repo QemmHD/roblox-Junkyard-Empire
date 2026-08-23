@@ -197,8 +197,9 @@ function PartRemovalFoundationTest.run(): number
 		checks += 1
 	end
 
-	check(BuildConfig.BuildVersion == "0.4.4-part-removal-foundation", "part-removal build version must be explicit")
-	check(BuildConfig.FeatureFlagVersion == 8 and FeatureFlags.PartRemovalInfrastructure, "part-removal infrastructure must be versioned and enabled")
+	check(BuildConfig.BuildVersion == "0.4.4-part-removal-foundation"
+		or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal", "part-removal build must remain on an approved descendant")
+	check(BuildConfig.FeatureFlagVersion >= 8 and FeatureFlags.PartRemovalInfrastructure, "part-removal infrastructure must remain versioned and enabled")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "remotes, persistence, and economy must remain disabled")
 	check(not FeatureFlags.Acquisition and not FeatureFlags.Inspection and not FeatureFlags.Repairs, "player-facing runtime features must remain gated")
 	check(PartRemovalConfig.Version == 1 and PartRemovalConfig.DestinationDefinitionId == "player_part_storage", "part destination must be configured")
