@@ -6,6 +6,9 @@ export type ProvenanceContext = {
 	sourceDefinitionId: string?,
 	sourceRegionDefinitionId: string?,
 	relatedVehicleId: string?,
+	relatedPartId: string?,
+	slotDefinitionId: string?,
+	destinationDefinitionId: string?,
 	discoveryDefinitionId: string?,
 }
 
@@ -36,6 +39,7 @@ local ProvenanceTypes = {
 		Created = "provenance_created",
 		Discovered = "provenance_discovered",
 		OwnershipTransferred = "provenance_ownership_transferred",
+		PartRemoved = "provenance_part_removed",
 	}),
 }
 

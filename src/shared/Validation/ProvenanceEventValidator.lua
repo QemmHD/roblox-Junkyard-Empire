@@ -30,6 +30,9 @@ local CONTEXT_KEYS = {
 	sourceDefinitionId = true,
 	sourceRegionDefinitionId = true,
 	relatedVehicleId = true,
+	relatedPartId = true,
+	slotDefinitionId = true,
+	destinationDefinitionId = true,
 	discoveryDefinitionId = true,
 }
 
@@ -57,11 +60,18 @@ local function validateContext(event: any): boolean
 	if context.sourceDefinitionId ~= nil and not Id.isDefinitionId(context.sourceDefinitionId) then return false end
 	if context.sourceRegionDefinitionId ~= nil and not Id.isDefinitionId(context.sourceRegionDefinitionId) then return false end
 	if context.relatedVehicleId ~= nil and not Id.isUniqueId(context.relatedVehicleId, "veh") then return false end
+	if context.relatedPartId ~= nil and not Id.isUniqueId(context.relatedPartId, "part") then return false end
+	if context.slotDefinitionId ~= nil and not Id.isDefinitionId(context.slotDefinitionId) then return false end
+	if context.destinationDefinitionId ~= nil and not Id.isDefinitionId(context.destinationDefinitionId) then return false end
 	if context.discoveryDefinitionId ~= nil and not Id.isDefinitionId(context.discoveryDefinitionId) then return false end
 
 	local eventIds = ProvenanceTypes.EventDefinitionIds
 	if event.eventDefinitionId == eventIds.Created then
-		if context.sourceDefinitionId == nil or context.discoveryDefinitionId ~= nil then return false end
+		if context.sourceDefinitionId == nil
+			or context.discoveryDefinitionId ~= nil
+			or context.relatedPartId ~= nil
+			or context.slotDefinitionId ~= nil
+			or context.destinationDefinitionId ~= nil then return false end
 		if event.entityType == ProvenanceTypes.EntityTypes.Vehicle then
 			return context.sourceRegionDefinitionId ~= nil and context.relatedVehicleId == nil
 		end
@@ -71,8 +81,21 @@ local function validateContext(event: any): boolean
 			and context.sourceDefinitionId == nil
 			and context.sourceRegionDefinitionId == nil
 			and context.relatedVehicleId == nil
+			and context.relatedPartId == nil
+			and context.slotDefinitionId == nil
+			and context.destinationDefinitionId == nil
 	elseif event.eventDefinitionId == eventIds.OwnershipTransferred then
 		return next(context) == nil
+	elseif event.eventDefinitionId == eventIds.PartRemoved then
+		if context.sourceDefinitionId ~= nil
+			or context.sourceRegionDefinitionId ~= nil
+			or context.discoveryDefinitionId ~= nil
+			or context.slotDefinitionId == nil
+			or context.destinationDefinitionId == nil then return false end
+		if event.entityType == ProvenanceTypes.EntityTypes.Vehicle then
+			return context.relatedVehicleId == nil and context.relatedPartId ~= nil
+		end
+		return context.relatedVehicleId ~= nil and context.relatedPartId == nil
 	end
 	return false
 end
@@ -113,6 +136,12 @@ function ProvenanceEventValidator.validate(event: any)
 			or event.ownerUserIdBefore == event.ownerUserIdAfter
 			or event.actorUserId ~= event.ownerUserIdBefore then
 			return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.ownership")
+		end
+	elseif event.eventDefinitionId == eventIds.PartRemoved then
+		if event.sequence <= 1 or event.previousEventId == nil or event.ownerUserIdBefore == nil
+			or event.ownerUserIdBefore ~= event.ownerUserIdAfter
+			or event.actorUserId ~= event.ownerUserIdBefore then
+			return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.part_removed")
 		end
 	end
 	return Result.ok(event)

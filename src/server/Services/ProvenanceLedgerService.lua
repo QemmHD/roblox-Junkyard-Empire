@@ -5,9 +5,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 
 local ProvenanceConfig = require(Shared.Config.ProvenanceConfig)
 local CustodyConfig = require(Shared.Config.CustodyConfig)
+local PartRemovalConfig = require(Shared.Config.PartRemovalConfig)
 local PartRecordTypes = require(Shared.Types.PartRecordTypes)
 local ProvenanceTypes = require(Shared.Types.ProvenanceTypes)
 local CustodyWriteSetTypes = require(Shared.Types.CustodyWriteSetTypes)
+local PartRemovalTypes = require(Shared.Types.PartRemovalTypes)
 local DeepFreeze = require(Shared.Util.DeepFreeze)
 local ErrorCodes = require(Shared.Util.ErrorCodes)
 local Id = require(Shared.Util.Id)
@@ -15,6 +17,7 @@ local Result = require(Shared.Util.Result)
 local ValueValidator = require(Shared.Validation.ValueValidator)
 local PartRecordValidator = require(Shared.Validation.PartRecordValidator)
 local CustodyWriteSetValidator = require(Shared.Validation.CustodyWriteSetValidator)
+local PartRemovalWriteSetValidator = require(Shared.Validation.PartRemovalWriteSetValidator)
 local ProvenanceEventValidator = require(Shared.Validation.ProvenanceEventValidator)
 local RecoveryResultValidator = require(Shared.Validation.RecoveryResultValidator)
 local VehicleRecordValidator = require(Shared.Validation.VehicleRecordValidator)
@@ -30,6 +33,10 @@ local APPEND_KEYS = {
 	expectedOwnerUserId = true,
 	newOwnerUserId = true,
 	discoveryDefinitionId = true,
+	relatedVehicleId = true,
+	relatedPartId = true,
+	slotDefinitionId = true,
+	destinationDefinitionId = true,
 }
 
 local function copy(value: any): any
@@ -273,7 +280,7 @@ function ProvenanceLedgerService:registerRecovery(recovery: any)
 	}, registeredEntityCount == 0)
 end
 
-local function validateAppendInput(input: any)
+local function validateAppendInput(input: any, allowPartRemoval: boolean?)
 	if not hasOnlyKeys(input, APPEND_KEYS)
 		or not Id.isOperationId(input.operationId)
 		or not positiveUserId(input.actorUserId)
@@ -282,12 +289,34 @@ local function validateAppendInput(input: any)
 	end
 	local eventIds = ProvenanceTypes.EventDefinitionIds
 	if input.eventDefinitionId == eventIds.Discovered then
-		if not Id.isDefinitionId(input.discoveryDefinitionId) or input.newOwnerUserId ~= nil then
+		if not Id.isDefinitionId(input.discoveryDefinitionId)
+			or input.newOwnerUserId ~= nil
+			or input.relatedVehicleId ~= nil
+			or input.relatedPartId ~= nil
+			or input.slotDefinitionId ~= nil
+			or input.destinationDefinitionId ~= nil then
 			return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.discovery_input")
 		end
 	elseif input.eventDefinitionId == eventIds.OwnershipTransferred then
-		if not positiveUserId(input.newOwnerUserId) or input.discoveryDefinitionId ~= nil then
+		if not positiveUserId(input.newOwnerUserId)
+			or input.discoveryDefinitionId ~= nil
+			or input.relatedVehicleId ~= nil
+			or input.relatedPartId ~= nil
+			or input.slotDefinitionId ~= nil
+			or input.destinationDefinitionId ~= nil then
 			return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.ownership_input")
+		end
+	elseif input.eventDefinitionId == eventIds.PartRemoved then
+		local exactlyOneRelatedEntity = (input.relatedVehicleId ~= nil) ~= (input.relatedPartId ~= nil)
+		if allowPartRemoval ~= true
+			or input.newOwnerUserId ~= nil
+			or input.discoveryDefinitionId ~= nil
+			or not exactlyOneRelatedEntity
+			or (input.relatedVehicleId ~= nil and not Id.isUniqueId(input.relatedVehicleId, "veh"))
+			or (input.relatedPartId ~= nil and not Id.isUniqueId(input.relatedPartId, "part"))
+			or not Id.isDefinitionId(input.slotDefinitionId)
+			or input.destinationDefinitionId ~= PartRemovalConfig.DestinationDefinitionId then
+			return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.part_removed_input")
 		end
 	else
 		return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.append_event")
@@ -295,7 +324,7 @@ local function validateAppendInput(input: any)
 	return Result.ok(input)
 end
 
-local function projectRecord(record: any, event: any, allowCustodyBundle: boolean?)
+local function projectRecord(record: any, event: any, options: any?)
 	local nextRecord = copy(record)
 	table.insert(nextRecord.provenance.historyEventIds, event.eventId)
 	nextRecord.updatedAt = math.max(nextRecord.updatedAt, event.recordedAt)
@@ -318,13 +347,13 @@ local function projectRecord(record: any, event: any, allowCustodyBundle: boolea
 			if not CustodyConfig.TransferableVehicleStates[nextRecord.state] then
 				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.vehicle_transfer_state")
 			end
-			if next(nextRecord.installedPartIds) ~= nil and not allowCustodyBundle then
+			if next(nextRecord.installedPartIds) ~= nil and not (options and options.allowCustodyBundle) then
 				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.vehicle_transfer_bundle_required")
 			end
 			nextRecord.ownerUserId = event.ownerUserIdAfter
 		else
 			local transferable = nextRecord.location.state == PartRecordTypes.LocationStates.Inventory
-				or (allowCustodyBundle and nextRecord.location.state == PartRecordTypes.LocationStates.Installed)
+				or (options and options.allowCustodyBundle and nextRecord.location.state == PartRecordTypes.LocationStates.Installed)
 			if not transferable then
 				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.part_transfer_location")
 			end
@@ -332,6 +361,41 @@ local function projectRecord(record: any, event: any, allowCustodyBundle: boolea
 		end
 		if nextRecord.lockedByOperationId == event.operationId then nextRecord.lockedByOperationId = nil end
 		nextRecord.marketData.previousOwnerCount += 1
+	elseif event.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.PartRemoved then
+		if not (options and options.allowPartRemoval)
+			or nextRecord.lockedByOperationId ~= event.operationId then
+			return Result.err(ErrorCodes.CONFLICT, "error.provenance.part_removal_lock")
+		end
+		if event.entityType == ProvenanceTypes.EntityTypes.Vehicle then
+			local relatedPartId = event.context.relatedPartId
+			local slotDefinitionId = event.context.slotDefinitionId
+			if not PartRemovalConfig.AllowedVehicleStates[nextRecord.state] then
+				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.part_removal_vehicle_state")
+			end
+			if nextRecord.installedPartIds[slotDefinitionId] ~= relatedPartId then
+				return Result.err(ErrorCodes.CONFLICT, "error.provenance.part_removal_vehicle_link")
+			end
+			if #nextRecord.removedPartHistory >= PartRemovalConfig.MaximumRemovedPartHistory then
+				return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.part_removal_history_capacity")
+			end
+			nextRecord.installedPartIds[slotDefinitionId] = nil
+			table.insert(nextRecord.removedPartHistory, {
+				partId = relatedPartId,
+				slotDefinitionId = slotDefinitionId,
+				removedAt = event.recordedAt,
+				operationId = event.operationId,
+			})
+		else
+			if nextRecord.location.state ~= PartRecordTypes.LocationStates.Installed
+				or nextRecord.location.vehicleId ~= event.context.relatedVehicleId
+				or nextRecord.location.slotDefinitionId ~= event.context.slotDefinitionId then
+				return Result.err(ErrorCodes.CONFLICT, "error.provenance.part_removal_part_link")
+			end
+			nextRecord.location.state = PartRecordTypes.LocationStates.Inventory
+			nextRecord.location.vehicleId = nil
+			nextRecord.location.slotDefinitionId = nil
+		end
+		nextRecord.lockedByOperationId = nil
 	end
 	local validation = if event.entityType == ProvenanceTypes.EntityTypes.Vehicle
 		then VehicleRecordValidator.validate(nextRecord)
@@ -343,7 +407,7 @@ end
 function ProvenanceLedgerService:_prepareAppend(record: any, input: any, options: any?)
 	local identity = recordIdentity(record)
 	if not identity.ok then return identity end
-	local inputValidation = validateAppendInput(input)
+	local inputValidation = validateAppendInput(input, options and options.allowPartRemoval)
 	if not inputValidation.ok then return inputValidation end
 	local key = entityKey(identity.value.entityType, identity.value.entityId)
 	local operationKey = input.operationId .. ":" .. key .. ":" .. input.eventDefinitionId
@@ -355,6 +419,10 @@ function ProvenanceLedgerService:_prepareAppend(record: any, input: any, options
 		expectedOwnerUserId = input.expectedOwnerUserId,
 		newOwnerUserId = input.newOwnerUserId,
 		discoveryDefinitionId = input.discoveryDefinitionId,
+		relatedVehicleId = input.relatedVehicleId,
+		relatedPartId = input.relatedPartId,
+		slotDefinitionId = input.slotDefinitionId,
+		destinationDefinitionId = input.destinationDefinitionId,
 	})
 	local previousOperation = self._operations[operationKey]
 	if previousOperation ~= nil then
@@ -384,7 +452,8 @@ function ProvenanceLedgerService:_prepareAppend(record: any, input: any, options
 		and input.newOwnerUserId == state.ownerUserId then
 		return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.same_owner")
 	end
-	if input.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.OwnershipTransferred
+	if (input.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.OwnershipTransferred
+		or input.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.PartRemoved)
 		and record.lockedByOperationId ~= nil
 		and record.lockedByOperationId ~= input.operationId then
 		return Result.err(ErrorCodes.CONFLICT, "error.provenance.operation_lock")
@@ -415,6 +484,11 @@ function ProvenanceLedgerService:_prepareAppend(record: any, input: any, options
 	local context = {}
 	if input.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.Discovered then
 		context.discoveryDefinitionId = input.discoveryDefinitionId
+	elseif input.eventDefinitionId == ProvenanceTypes.EventDefinitionIds.PartRemoved then
+		context.relatedVehicleId = input.relatedVehicleId
+		context.relatedPartId = input.relatedPartId
+		context.slotDefinitionId = input.slotDefinitionId
+		context.destinationDefinitionId = input.destinationDefinitionId
 	end
 	local event = {
 		schemaVersion = ProvenanceTypes.CURRENT_SCHEMA_VERSION,
@@ -438,7 +512,7 @@ function ProvenanceLedgerService:_prepareAppend(record: any, input: any, options
 	table.insert(candidateHistory, event)
 	local chainValidation = ProvenanceEventValidator.validateChain(candidateHistory, state.entityType, state.entityId)
 	if not chainValidation.ok then return chainValidation end
-	local projected = projectRecord(record, event, options and options.allowCustodyBundle)
+	local projected = projectRecord(record, event, options)
 	if not projected.ok then return projected end
 	if immutableRecordFingerprint(projected.value, identity.value.entityType) ~= state.immutableRecordFingerprint then
 		return Result.err(ErrorCodes.CONFLICT, "error.provenance.immutable_identity")
@@ -597,6 +671,164 @@ function ProvenanceLedgerService:appendOwnershipBundle(vehicleRecord: any, partR
 		preparedAt = preparedAt,
 	}
 	local writeSetValidation = CustodyWriteSetValidator.validate(writeSet)
+	if not writeSetValidation.ok then return writeSetValidation end
+	if replayedCount == 0 then
+		if self._onAppendBatch then
+			local sinkOk, accepted = pcall(self._onAppendBatch, DeepFreeze.copy(writeSet))
+			if not sinkOk or accepted == false then
+				return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.batch_sink")
+			end
+		end
+		for _, plan in plans do self:_commitPrepared(plan) end
+	end
+	return success(writeSet, replayedCount == #plans)
+end
+
+local PART_REMOVAL_KEYS = {
+	operationId = true,
+	actorUserId = true,
+	expectedOwnerUserId = true,
+	vehicleId = true,
+	partId = true,
+	slotDefinitionId = true,
+	destinationDefinitionId = true,
+}
+
+function ProvenanceLedgerService:appendPartRemoval(vehicleRecord: any, partRecord: any, input: any)
+	if not hasOnlyKeys(input, PART_REMOVAL_KEYS)
+		or not Id.isOperationId(input.operationId)
+		or not positiveUserId(input.actorUserId)
+		or not positiveUserId(input.expectedOwnerUserId)
+		or not Id.isUniqueId(input.vehicleId, "veh")
+		or not Id.isUniqueId(input.partId, "part")
+		or not Id.isDefinitionId(input.slotDefinitionId)
+		or input.destinationDefinitionId ~= PartRemovalConfig.DestinationDefinitionId then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.part_removal_input")
+	end
+
+	local vehicleIdentity = recordIdentity(vehicleRecord)
+	if not vehicleIdentity.ok then return vehicleIdentity end
+	local partIdentity = recordIdentity(partRecord)
+	if not partIdentity.ok then return partIdentity end
+	if vehicleIdentity.value.entityType ~= ProvenanceTypes.EntityTypes.Vehicle
+		or partIdentity.value.entityType ~= ProvenanceTypes.EntityTypes.Part
+		or vehicleRecord.uid ~= input.vehicleId
+		or partRecord.uid ~= input.partId then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.part_removal_identity")
+	end
+	if vehicleIdentity.value.ownerUserId ~= input.expectedOwnerUserId
+		or partIdentity.value.ownerUserId ~= input.expectedOwnerUserId then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.part_removal_owner")
+	end
+	if input.actorUserId ~= input.expectedOwnerUserId then
+		return Result.err(ErrorCodes.UNAUTHORIZED, "error.provenance.part_removal_actor")
+	end
+	if not PartRemovalConfig.AllowedVehicleStates[vehicleRecord.state] then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.part_removal_vehicle_state")
+	end
+	if vehicleRecord.lockedByOperationId ~= input.operationId
+		or partRecord.lockedByOperationId ~= input.operationId then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.part_removal_lock")
+	end
+	if vehicleRecord.installedPartIds[input.slotDefinitionId] ~= input.partId
+		or partRecord.location.state ~= PartRecordTypes.LocationStates.Installed
+		or partRecord.location.vehicleId ~= input.vehicleId
+		or partRecord.location.slotDefinitionId ~= input.slotDefinitionId then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.part_removal_link")
+	end
+	if partRecord.discovery.discoveredAt == nil
+		or partRecord.discovery.originalDiscovererUserId == nil then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.part_removal_undiscovered")
+	end
+	if #vehicleRecord.removedPartHistory >= PartRemovalConfig.MaximumRemovedPartHistory then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.provenance.part_removal_history_capacity")
+	end
+	if self._onAppend ~= nil and self._onAppendBatch == nil then
+		return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.batch_sink_required")
+	end
+
+	local vehicleState = self._entities[entityKey(ProvenanceTypes.EntityTypes.Vehicle, input.vehicleId)]
+	local partState = self._entities[entityKey(ProvenanceTypes.EntityTypes.Part, input.partId)]
+	if vehicleState == nil or partState == nil then
+		return Result.err(ErrorCodes.NOT_FOUND, "error.provenance.entity")
+	end
+	local clockOk, clockValue = pcall(self._clock)
+	if not clockOk or not ValueValidator.isNonNegativeInteger(clockValue) then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.provenance.clock")
+	end
+	local commonEventTime = math.max(
+		clockValue,
+		vehicleState.events[#vehicleState.events].recordedAt,
+		partState.events[#partState.events].recordedAt
+	)
+
+	local plans = {}
+	local reservedEventIds = {}
+	local replayedCount = 0
+	local appendRequests = {
+		{
+			record = vehicleRecord,
+			input = {
+				operationId = input.operationId,
+				eventDefinitionId = ProvenanceTypes.EventDefinitionIds.PartRemoved,
+				actorUserId = input.actorUserId,
+				expectedOwnerUserId = input.expectedOwnerUserId,
+				relatedPartId = input.partId,
+				slotDefinitionId = input.slotDefinitionId,
+				destinationDefinitionId = input.destinationDefinitionId,
+			},
+		},
+		{
+			record = partRecord,
+			input = {
+				operationId = input.operationId,
+				eventDefinitionId = ProvenanceTypes.EventDefinitionIds.PartRemoved,
+				actorUserId = input.actorUserId,
+				expectedOwnerUserId = input.expectedOwnerUserId,
+				relatedVehicleId = input.vehicleId,
+				slotDefinitionId = input.slotDefinitionId,
+				destinationDefinitionId = input.destinationDefinitionId,
+			},
+		},
+	}
+	for _, request in appendRequests do
+		local prepared = self:_prepareAppend(request.record, request.input, {
+			allowPartRemoval = true,
+			eventTime = commonEventTime,
+			reservedEventIds = reservedEventIds,
+		})
+		if not prepared.ok then return prepared end
+		if prepared.value.replayed then
+			replayedCount += 1
+		else
+			reservedEventIds[prepared.value.event.eventId] = true
+		end
+		table.insert(plans, prepared.value)
+	end
+	if replayedCount ~= 0 and replayedCount ~= #plans then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.part_removal_partial_replay")
+	end
+
+	local outcomes = {}
+	if replayedCount == #plans then
+		for _, plan in plans do table.insert(outcomes, plan.outcome) end
+	else
+		for _, plan in plans do table.insert(outcomes, { event = plan.event, record = plan.record }) end
+	end
+	local writeSet = {
+		schemaVersion = PartRemovalTypes.WRITE_SET_SCHEMA_VERSION,
+		operationId = input.operationId,
+		actorUserId = input.actorUserId,
+		vehicleId = input.vehicleId,
+		partId = input.partId,
+		slotDefinitionId = input.slotDefinitionId,
+		destinationDefinitionId = input.destinationDefinitionId,
+		vehicleRecord = outcomes[1].record,
+		partRecord = outcomes[2].record,
+		events = { outcomes[1].event, outcomes[2].event },
+		preparedAt = outcomes[1].event.recordedAt,
+	}
+	local writeSetValidation = PartRemovalWriteSetValidator.validate(writeSet)
 	if not writeSetValidation.ok then return writeSetValidation end
 	if replayedCount == 0 then
 		if self._onAppendBatch then
