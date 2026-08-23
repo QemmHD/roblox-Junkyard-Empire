@@ -9,6 +9,7 @@ local FeatureFlags = {
 	AtomicCustodyInfrastructure = true,
 	PartRemovalInfrastructure = true,
 	RecoveryDiscoveryIntegrationInfrastructure = true,
+	RecoveryPartLoopInfrastructure = true,
 	CoreDomainPrototype = false,
 	RemoteEndpoints = false,
 	AnalyticsDispatch = false,

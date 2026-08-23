@@ -43,8 +43,20 @@ function InspectionService.new(options: any)
 	self._recoveriesByVehicleId = {}
 	self._progressByPlayerId = {}
 	self._actionsById = {}
+	self._beforeActionCommit = nil
 	for _, action in config.Actions do self._actionsById[action.actionDefinitionId] = action end
 	return self
+end
+
+function InspectionService:setBeforeActionCommit(hook: any)
+	if type(hook) ~= "function" then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.inspection.action_hook")
+	end
+	if self._beforeActionCommit ~= nil then
+		return Result.err(ErrorCodes.CONFLICT, "error.inspection.action_hook_registered")
+	end
+	self._beforeActionCommit = hook
+	return Result.ok(true)
 end
 
 function InspectionService:_recoveryFor(playerUserId: number, vehicleId: string)
@@ -145,6 +157,20 @@ function InspectionService:performAction(playerUserId: number, vehicleId: string
 	nextProgress.updatedAt = math.max(nextProgress.updatedAt, now)
 	local validation = InspectionProgressValidator.validateAgainstConfig(nextProgress, self._config)
 	if not validation.ok then return validation end
+	if self._beforeActionCommit ~= nil then
+		local hookOk, hookOutcome = pcall(self._beforeActionCommit, DeepFreeze.copy({
+			playerUserId = playerUserId,
+			vehicleId = vehicleId,
+			recoveryAuditId = recoveryResult.value.auditId,
+			actionDefinitionId = actionDefinitionId,
+			currentRevision = progress.revision,
+			nextRevision = nextProgress.revision,
+		}))
+		if not hookOk or type(hookOutcome) ~= "table" or type(hookOutcome.ok) ~= "boolean" then
+			return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.inspection.action_hook_exception")
+		end
+		if not hookOutcome.ok then return hookOutcome end
+	end
 	local snapshot = self:_snapshot(recoveryResult.value, nextProgress)
 	if not snapshot.ok then return snapshot end
 	playerProgress[vehicleId] = nextProgress

@@ -9,6 +9,7 @@ local PartRemovalConfig = require(Shared.Config.PartRemovalConfig)
 local PartRecordTypes = require(Shared.Types.PartRecordTypes)
 local ProvenanceTypes = require(Shared.Types.ProvenanceTypes)
 local CustodyWriteSetTypes = require(Shared.Types.CustodyWriteSetTypes)
+local DiscoveryWriteSetTypes = require(Shared.Types.DiscoveryWriteSetTypes)
 local PartRemovalTypes = require(Shared.Types.PartRemovalTypes)
 local DeepFreeze = require(Shared.Util.DeepFreeze)
 local ErrorCodes = require(Shared.Util.ErrorCodes)
@@ -17,6 +18,7 @@ local Result = require(Shared.Util.Result)
 local ValueValidator = require(Shared.Validation.ValueValidator)
 local PartRecordValidator = require(Shared.Validation.PartRecordValidator)
 local CustodyWriteSetValidator = require(Shared.Validation.CustodyWriteSetValidator)
+local DiscoveryWriteSetValidator = require(Shared.Validation.DiscoveryWriteSetValidator)
 local PartRemovalWriteSetValidator = require(Shared.Validation.PartRemovalWriteSetValidator)
 local ProvenanceEventValidator = require(Shared.Validation.ProvenanceEventValidator)
 local RecoveryResultValidator = require(Shared.Validation.RecoveryResultValidator)
@@ -554,6 +556,143 @@ function ProvenanceLedgerService:append(record: any, input: any)
 	end
 	local outcome = self:_commitPrepared(plan)
 	return success(outcome)
+end
+
+local DISCOVERY_BUNDLE_KEYS = {
+	operationId = true,
+	actorUserId = true,
+	expectedOwnerUserId = true,
+	discoveryDefinitionId = true,
+	relatedVehicleId = true,
+}
+
+function ProvenanceLedgerService:appendDiscoveryBundle(vehicleRecord: any, partRecords: any, input: any)
+	if not hasOnlyKeys(input, DISCOVERY_BUNDLE_KEYS)
+		or not Id.isOperationId(input.operationId)
+		or not positiveUserId(input.actorUserId)
+		or not positiveUserId(input.expectedOwnerUserId)
+		or not Id.isDefinitionId(input.discoveryDefinitionId)
+		or not Id.isUniqueId(input.relatedVehicleId, "veh")
+		or not ValueValidator.isArray(partRecords)
+		or #partRecords == 0 then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.discovery_bundle_input")
+	end
+	local vehicleIdentity = recordIdentity(vehicleRecord)
+	if not vehicleIdentity.ok then return vehicleIdentity end
+	if vehicleIdentity.value.entityType ~= ProvenanceTypes.EntityTypes.Vehicle
+		or vehicleRecord.uid ~= input.relatedVehicleId then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.provenance.discovery_bundle_vehicle")
+	end
+	if vehicleIdentity.value.ownerUserId ~= input.expectedOwnerUserId then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.discovery_bundle_owner")
+	end
+	if input.actorUserId ~= input.expectedOwnerUserId then
+		return Result.err(ErrorCodes.UNAUTHORIZED, "error.provenance.discovery_bundle_actor")
+	end
+
+	local installedCount = 0
+	for _ in vehicleRecord.installedPartIds do installedCount += 1 end
+	if installedCount ~= #partRecords then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.discovery_bundle_completeness")
+	end
+	local orderedParts = {}
+	local seenPartIds = {}
+	for _, partRecord in partRecords do
+		local partIdentity = recordIdentity(partRecord)
+		if not partIdentity.ok then return partIdentity end
+		if partIdentity.value.entityType ~= ProvenanceTypes.EntityTypes.Part
+			or seenPartIds[partRecord.uid]
+			or partRecord.location.state ~= PartRecordTypes.LocationStates.Installed
+			or partRecord.location.vehicleId ~= vehicleRecord.uid
+			or vehicleRecord.installedPartIds[partRecord.location.slotDefinitionId] ~= partRecord.uid
+			or partIdentity.value.ownerUserId ~= vehicleIdentity.value.ownerUserId then
+			return Result.err(ErrorCodes.CONFLICT, "error.provenance.discovery_bundle_part")
+		end
+		seenPartIds[partRecord.uid] = true
+		table.insert(orderedParts, partRecord)
+	end
+	for _, partId in vehicleRecord.installedPartIds do
+		if not seenPartIds[partId] then
+			return Result.err(ErrorCodes.CONFLICT, "error.provenance.discovery_bundle_missing_part")
+		end
+	end
+	table.sort(orderedParts, function(first, second) return first.uid < second.uid end)
+
+	if self._onAppend ~= nil and self._onAppendBatch == nil then
+		return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.batch_sink_required")
+	end
+	local clockOk, clockValue = pcall(self._clock)
+	if not clockOk or not ValueValidator.isNonNegativeInteger(clockValue) then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.provenance.clock")
+	end
+	local commonEventTime = clockValue
+	for _, partRecord in orderedParts do
+		local state = self._entities[entityKey(ProvenanceTypes.EntityTypes.Part, partRecord.uid)]
+		if state == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.provenance.entity") end
+		commonEventTime = math.max(commonEventTime, state.events[#state.events].recordedAt)
+	end
+
+	local plans = {}
+	local reservedEventIds = {}
+	local replayedCount = 0
+	for _, partRecord in orderedParts do
+		local prepared = self:_prepareAppend(partRecord, {
+			operationId = input.operationId,
+			eventDefinitionId = ProvenanceTypes.EventDefinitionIds.Discovered,
+			actorUserId = input.actorUserId,
+			expectedOwnerUserId = input.expectedOwnerUserId,
+			discoveryDefinitionId = input.discoveryDefinitionId,
+		}, {
+			eventTime = commonEventTime,
+			reservedEventIds = reservedEventIds,
+		})
+		if not prepared.ok then return prepared end
+		if prepared.value.replayed then
+			replayedCount += 1
+		else
+			reservedEventIds[prepared.value.event.eventId] = true
+		end
+		table.insert(plans, prepared.value)
+	end
+	if replayedCount ~= 0 and replayedCount ~= #plans then
+		return Result.err(ErrorCodes.CONFLICT, "error.provenance.discovery_bundle_partial_replay")
+	end
+
+	local outcomes = {}
+	if replayedCount == #plans then
+		for _, plan in plans do table.insert(outcomes, plan.outcome) end
+	else
+		for _, plan in plans do table.insert(outcomes, { event = plan.event, record = plan.record }) end
+	end
+	local projectedParts = {}
+	local events = {}
+	for _, outcome in outcomes do
+		table.insert(projectedParts, outcome.record)
+		table.insert(events, outcome.event)
+	end
+	local writeSet = {
+		schemaVersion = DiscoveryWriteSetTypes.CURRENT_SCHEMA_VERSION,
+		operationId = input.operationId,
+		actorUserId = input.actorUserId,
+		ownerUserId = input.expectedOwnerUserId,
+		discoveryDefinitionId = input.discoveryDefinitionId,
+		relatedVehicleId = input.relatedVehicleId,
+		partRecords = projectedParts,
+		events = events,
+		preparedAt = outcomes[1].event.recordedAt,
+	}
+	local writeSetValidation = DiscoveryWriteSetValidator.validate(writeSet)
+	if not writeSetValidation.ok then return writeSetValidation end
+	if replayedCount == 0 then
+		if self._onAppendBatch then
+			local sinkOk, accepted = pcall(self._onAppendBatch, DeepFreeze.copy(writeSet))
+			if not sinkOk or accepted == false then
+				return Result.err(ErrorCodes.PERSISTENCE_UNAVAILABLE, "error.provenance.batch_sink")
+			end
+		end
+		for _, plan in plans do self:_commitPrepared(plan) end
+	end
+	return success(writeSet, replayedCount == #plans)
 end
 
 local BUNDLE_KEYS = {

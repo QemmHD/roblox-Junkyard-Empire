@@ -6,7 +6,7 @@ local BuildConfig = {
 	BuildVersion = "0.5.2-recovery-discovery-part-removal",
 	ContentVersion = 4,
 	SchemaVersion = 2,
-	FeatureFlagVersion = 9,
+	FeatureFlagVersion = 10,
 	DataStoreNamespace = "JunkyardEmpire_Development_v1",
 	DebugEnabled = true,
 }
