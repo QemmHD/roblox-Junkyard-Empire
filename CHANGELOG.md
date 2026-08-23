@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a memory-only recovery lease/epoch contract that rejects overlapping planner runs, uses exact run-and-epoch cancellation tokens, checkpoints a resumable operation cursor, and releases valid acquired leases on success, failure, cancellation, and run-link rejection.
+- Upgraded startup recovery reports to schema v2 with lease epoch, cancellation, operation-budget, and cursor evidence while preserving schema-v1 quarantine records and permanent vehicle/part identity.
+- Added 66 lease/cursor checks covering overlap, stale tokens, idempotent cancellation, clock rewind, cursor mutation, cooperative stop/resume, malformed stores, run substitution, failure release, bounds, and immutable projections; the complete Studio gate now passes 1,371/1,371.
 - Added a bounded memory-only custody startup recovery planner with deterministic snapshot enumeration, round-robin fairness, one-attempt-per-run transient retries, permanent/retry-exhausted quarantine, and immutable schema-v1 reports.
 - Added 80 startup orchestration checks covering non-starvation, retry exhaustion, quarantine isolation, report tampering, budgets, clock degradation, repository faults, run/report bounds, and real two-vehicle snapshot recovery; the complete Studio gate now passes 1,305/1,305.
 - Added a schema-v1 authoritative custody snapshot that binds baseline RecoveryResult lineage, the exact journal write set, and its Pending/Failed/Committed transaction record into one bounded restart input.

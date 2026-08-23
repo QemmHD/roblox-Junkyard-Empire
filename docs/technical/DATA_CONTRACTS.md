@@ -1,6 +1,6 @@
 # Canonical Data Contracts
 
-Status: **Owner-approved Phase 0 baseline, deliberately evolved through the custody startup recovery planner foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events, custody write sets, custody journal entries, custody recovery outcomes, custody snapshots, startup recovery reports, and quarantine records begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
+Status: **Owner-approved Phase 0 baseline, deliberately evolved through the custody recovery lease foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord, PartRecord, RecoveryResult, and StartupRecoveryReport are schema v2; provenance events, custody write sets, custody journal entries, custody recovery outcomes, custody snapshots, quarantine records, recovery lease records, and recovery cursor records are schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
 
 ## PlayerProfile
 
@@ -92,11 +92,13 @@ The memory repository never replaces a different snapshot under an existing oper
 
 ## StartupRecoveryReport and QuarantineRecord
 
-StartupRecoveryReport schema v1 is a closed, server-only summary of one bounded explicit planner run. It stores a unique run operation ID, monotonic start/completion timestamps, completion-clock degradation state, listed/considered/attempted/recovered/replayed/deferred/quarantined/skipped/remaining counts, and a sorted entry for each considered snapshot operation. Counts must exactly recompute from entries.
+StartupRecoveryReport schema v2 is a closed, server-only summary of one bounded explicit planner run. It stores a unique run operation ID, positive lease epoch, monotonic start/completion timestamps, completion-clock degradation and cancellation state, configured operation budget, operation-ID cursor before/after, listed/considered/attempted/recovered/replayed/deferred/quarantined/skipped/remaining counts, and a sorted entry for each considered snapshot operation. Counts must exactly recompute from entries. A non-cancelled report must account for the complete bounded window; a cancelled report may contain only the operations completed before cooperative cancellation was observed.
 
 Entry states are `Recovered`, `Replayed`, `Deferred`, or `Quarantined`. Success entries cannot carry a failure. Deferred entries must represent a real attempt and a known failure. A Quarantined entry may represent the attempt that entered quarantine or a later run that deliberately skipped the stored quarantine record.
 
 QuarantineRecord schema v1 stores only operation ID, attempt count, known failure code/message key, and quarantine timestamp. It contains no vehicle, part, float, ownership, balance, or player-facing data. The memory planner exposes a sorted deep-frozen view and no clear/delete API.
+
+RecoveryLeaseRecord schema v1 contains only the server-generated run ID, positive monotonic epoch, acquisition time, and optional cancellation-request time. RecoveryCursorRecord schema v1 contains the epoch, next operation ID, last completed operation ID, and update time. The initial cursor is epoch zero and cannot claim progress. Both contracts reject unknown fields and return frozen copies; neither is a client projection or durable persistence claim.
 
 ## InspectionProgress and InspectionView
 
