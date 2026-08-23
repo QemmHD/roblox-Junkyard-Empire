@@ -24,6 +24,7 @@ local partRemovalTestCount = 0
 local recoveryDiscoveryIntegrationTestCount = 0
 local recoveryPartLoopIntegrationTestCount = 0
 local phaseThreeTestCount = 0
+local craneRecoveryLoopAdapterTestCount = 0
 if BuildConfig.DebugEnabled then
 	local FoundationContractTest = require(script.Parent.Tests.FoundationContractTest)
 	local PhaseZeroContractTest = require(script.Parent.Tests.PhaseZeroContractTest)
@@ -37,6 +38,7 @@ if BuildConfig.DebugEnabled then
 	local RecoveryDiscoveryIntegrationTest = require(script.Parent.Tests.RecoveryDiscoveryIntegrationTest)
 	local RecoveryPartLoopIntegrationTest = require(script.Parent.Tests.RecoveryPartLoopIntegrationTest)
 	local PhaseThreeCraneVerticalSliceTest = require(script.Parent.Tests.PhaseThreeCraneVerticalSliceTest)
+	local CraneRecoveryLoopAdapterTest = require(script.Parent.Tests.CraneRecoveryLoopAdapterTest)
 	baselineTestCount = FoundationContractTest.run()
 	contractTestCount = PhaseZeroContractTest.run()
 	phaseOneTestCount = PhaseOneCoreLoopTest.run()
@@ -49,11 +51,12 @@ if BuildConfig.DebugEnabled then
 	recoveryDiscoveryIntegrationTestCount = RecoveryDiscoveryIntegrationTest.run()
 	recoveryPartLoopIntegrationTestCount = RecoveryPartLoopIntegrationTest.run()
 	phaseThreeTestCount = PhaseThreeCraneVerticalSliceTest.run()
-	testCount = baselineTestCount + contractTestCount + phaseOneTestCount + masterFoundationTestCount + phaseTwoTestCount + collectorDiscoveryTestCount + provenanceLedgerTestCount + atomicCustodyTestCount + partRemovalTestCount + recoveryDiscoveryIntegrationTestCount + recoveryPartLoopIntegrationTestCount + phaseThreeTestCount
+	craneRecoveryLoopAdapterTestCount = CraneRecoveryLoopAdapterTest.run()
+	testCount = baselineTestCount + contractTestCount + phaseOneTestCount + masterFoundationTestCount + phaseTwoTestCount + collectorDiscoveryTestCount + provenanceLedgerTestCount + atomicCustodyTestCount + partRemovalTestCount + recoveryDiscoveryIntegrationTestCount + recoveryPartLoopIntegrationTestCount + phaseThreeTestCount + craneRecoveryLoopAdapterTestCount
 end
 
 print(string.format(
-	"[JunkyardEmpire] Runtime ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d phaseOneTests=%d masterFoundationTests=%d phaseTwoTests=%d collectorDiscoveryTests=%d provenanceLedgerTests=%d atomicCustodyTests=%d partRemovalTests=%d recoveryDiscoveryIntegrationTests=%d recoveryPartLoopIntegrationTests=%d phaseThreeTests=%d tests=%d",
+	"[JunkyardEmpire] Runtime ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d phaseOneTests=%d masterFoundationTests=%d phaseTwoTests=%d collectorDiscoveryTests=%d provenanceLedgerTests=%d atomicCustodyTests=%d partRemovalTests=%d recoveryDiscoveryIntegrationTests=%d recoveryPartLoopIntegrationTests=%d phaseThreeTests=%d craneRecoveryLoopAdapterTests=%d tests=%d",
 	BuildConfig.Environment,
 	BuildConfig.BuildVersion,
 	BuildConfig.SchemaVersion,
@@ -70,5 +73,6 @@ print(string.format(
 	recoveryDiscoveryIntegrationTestCount,
 	recoveryPartLoopIntegrationTestCount,
 	phaseThreeTestCount,
+	craneRecoveryLoopAdapterTestCount,
 	testCount
 ))

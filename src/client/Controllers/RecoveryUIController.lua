@@ -675,13 +675,16 @@ end
 
 function RecoveryUIController:lockResult(commit: any)
 	self._skipButton.Visible = false
+	local conditionLabel = if type(commit.conditionBandId) == "string"
+		then string.upper(commit.conditionBandId)
+		else "CONDITION UNKNOWN"
 	self._reelStatus.Text = string.format(
 		"RESULT LOCKED // %s // %s\nPROTOTYPE VISUAL // %s\n%s · %s",
 		string.upper(commit.vehicleDisplayName),
 		string.upper(commit.rarityTier),
 		string.upper(commit.visualFamily.displayName),
 		humanize(commit.trimDefinitionId),
-		string.upper(commit.conditionBandId)
+		conditionLabel
 	)
 	self._reelStatus.TextColor3 = if commit.rarityTier == "Rare" then Colors.Orange else Colors.Paper
 	self._headerStatus.Text = "RESULT LOCKED // CRANE DISPATCHED"
@@ -701,15 +704,23 @@ function RecoveryUIController:openDisposition(state: any)
 	self._modal.Visible = false
 	self._upgradePanel.Visible = false
 	self._disposition.Visible = true
+	local conditionLabel = if type(intake.conditionBandId) == "string"
+		then string.upper(intake.conditionBandId)
+		else "CONDITION UNKNOWN"
+	local appraisalLabel = if type(intake.estimatedMinimum) == "number" and type(intake.estimatedMaximum) == "number"
+		then money(intake.estimatedMinimum) .. " – " .. money(intake.estimatedMaximum)
+		else "UNKNOWN // INSPECTION REQUIRED"
+	local quickSellLabel = if type(intake.quickSellOffer) == "number"
+		then money(intake.quickSellOffer)
+		else "LOCKED // INSPECTION REQUIRED"
 	self._dispositionDetail.Text = string.format(
-		"%s  //  %s  //  %s\nPROTOTYPE VISUAL  //  %s\nAPPRAISAL RANGE  %s – %s\nQUICK SELL OFFER  %s\nSTORAGE  %d / %d",
+		"%s  //  %s  //  %s\nPROTOTYPE VISUAL  //  %s\nAPPRAISAL RANGE  %s\nQUICK SELL OFFER  %s\nSTORAGE  %d / %d",
 		string.upper(intake.vehicleDisplayName),
 		string.upper(intake.rarityTier),
-		string.upper(intake.conditionBandId),
+		conditionLabel,
 		string.upper(intake.visualFamily.displayName),
-		money(intake.estimatedMinimum),
-		money(intake.estimatedMaximum),
-		money(intake.quickSellOffer),
+		appraisalLabel,
+		quickSellLabel,
 		state.storage.used,
 		state.storage.capacity
 	)
@@ -717,8 +728,12 @@ function RecoveryUIController:openDisposition(state: any)
 	self._storeButton.Active = hasCapacity
 	self._storeButton.Text = if hasCapacity then "STORE AS PROJECT" else "STORAGE FULL"
 	self._storeButton.BackgroundColor3 = if hasCapacity then Colors.Positive else Colors.SteelDark
-	self._quickSellButton.Text = "QUICK SELL  " .. money(intake.quickSellOffer)
-	GuiService.SelectedObject = if hasCapacity then self._storeButton else self._quickSellButton
+	local quickSellAvailable = type(intake.quickSellOffer) == "number"
+	self._quickSellButton.Active = quickSellAvailable
+	self._quickSellButton.AutoButtonColor = quickSellAvailable
+	self._quickSellButton.Text = if quickSellAvailable then "QUICK SELL  " .. money(intake.quickSellOffer) else "QUICK SELL LOCKED"
+	self._quickSellButton.BackgroundColor3 = if quickSellAvailable then Colors.Orange else Colors.SteelDark
+	GuiService.SelectedObject = if hasCapacity then self._storeButton else (if quickSellAvailable then self._quickSellButton else nil)
 end
 
 function RecoveryUIController:closeDisposition()

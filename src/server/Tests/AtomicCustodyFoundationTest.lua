@@ -99,10 +99,12 @@ function AtomicCustodyFoundationTest.run(): number
 
 	check(BuildConfig.BuildVersion == "0.4.3-atomic-custody-foundation"
 		or BuildConfig.BuildVersion == "0.4.4-part-removal-foundation"
-		or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal", "atomic custody build must remain on an approved descendant")
+		or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal"
+		or BuildConfig.BuildVersion == "0.5.3-crane-recovery-loop-adapter", "atomic custody build must remain on an approved descendant")
 	check(BuildConfig.FeatureFlagVersion >= 7
 		and FeatureFlags.AtomicCustodyInfrastructure, "atomic custody infrastructure must remain versioned and enabled")
-	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "custody runtime, persistence, and economy must remain disabled")
+	check((not FeatureFlags.RemoteEndpoints or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice))
+		and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "only the reviewed Phase 3 remotes may coexist; persistence and economy remain disabled")
 	check(CustodyConfig.Version == 1 and CustodyConfig.TransferableVehicleStates.InTransit, "custody states must be explicit configuration")
 	check(not CustodyConfig.TransferableVehicleStates.Scrapped and not CustodyConfig.TransferableVehicleStates.InBay, "terminal and active-work states must not transfer")
 	check(CustodyWriteSetTypes.CURRENT_SCHEMA_VERSION == 1, "custody write set must be schema-versioned")

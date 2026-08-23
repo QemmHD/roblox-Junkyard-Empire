@@ -71,9 +71,11 @@ function ProvenanceLedgerFoundationTest.run(): number
 		or BuildConfig.BuildVersion == "0.4.3-atomic-custody-foundation"
 		or BuildConfig.BuildVersion == "0.4.4-part-removal-foundation"
 		or BuildConfig.BuildVersion == "0.5.1-recovery-discovery-integration"
-		or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal", "provenance build must remain on an approved descendant")
+		or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal"
+		or BuildConfig.BuildVersion == "0.5.3-crane-recovery-loop-adapter", "provenance build must remain on an approved descendant")
 	check(BuildConfig.FeatureFlagVersion >= 6 and FeatureFlags.ProvenanceInfrastructure, "provenance infrastructure must remain versioned and enabled")
-	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "remotes, persistence, and economy mutations must remain disabled")
+	check((not FeatureFlags.RemoteEndpoints or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice))
+		and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "only the reviewed Phase 3 remotes may coexist; persistence and economy mutations remain disabled")
 	check(ProvenanceConfig.Version == 1 and ProvenanceConfig.MaxEventsPerEntity == 64, "provenance bounds must be configured")
 	check(ProvenanceTypes.entityTypeForId("veh_10000000-0000-4000-8000-000000000001") == "Vehicle", "vehicle identity must classify")
 	check(ProvenanceTypes.entityTypeForId("part_10000000-0000-4000-8000-000000000001") == "Part", "part identity must classify")

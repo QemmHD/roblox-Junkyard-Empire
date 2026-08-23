@@ -100,7 +100,8 @@ function PhaseThreeCraneVerticalSliceTest.run(): number
 	end
 
 	-- Approved slice flags retain every deferred platform boundary.
-	check(BuildConfig.Phase == 3 and BuildConfig.BuildVersion == "0.5.0-phase-3-crane-vertical-slice", "Phase 3 build identity must be explicit")
+	check(BuildConfig.Phase == 3 and (BuildConfig.BuildVersion == "0.5.0-phase-3-crane-vertical-slice"
+		or BuildConfig.BuildVersion == "0.5.3-crane-recovery-loop-adapter"), "Phase 3 build identity must be explicit")
 	check(FeatureFlags.WreckProbabilityInfrastructure and FeatureFlags.CraneRecoveryVerticalSlice, "Phase 2 authority and Phase 3 presentation must both be enabled")
 	check(FeatureFlags.RemoteEndpoints and FeatureFlags.Acquisition and FeatureFlags.Disposition, "only approved player-facing flags must be active")
 	check(not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations and not FeatureFlags.AnalyticsDispatch, "real persistence, live economy dispatch, and production analytics must remain off")
@@ -242,6 +243,7 @@ function PhaseThreeCraneVerticalSliceTest.run(): number
 	local storedReplay = experience:storeVehicle(123, dispositionRequest(OP_STORE_A, OP_RECOVERY_A))
 	check(storedReplay.ok and storedReplay.replayed and storedReplay.value.state.storage.used == 1, "Store replay cannot duplicate storage")
 	check(experience:quickSellVehicle(123, dispositionRequest(OP_STORE_A, OP_RECOVERY_A)).code == ErrorCodes.CONFLICT, "Store operation ID cannot be reused for Quick Sell")
+	check(experience:startRecovery(123, startRequest(OP_RECOVERY_A, "municipal_tow_load")).code == ErrorCodes.CONFLICT and seedCalls() == 1, "stored recovery operation cannot reopen intake or reroll")
 
 	-- Second recovery works without restarting Play; occupied storage rejects Store but not Quick Sell.
 	local second = experience:startRecovery(123, startRequest(OP_RECOVERY_B, "insurance_recovery"))
@@ -259,6 +261,7 @@ function PhaseThreeCraneVerticalSliceTest.run(): number
 	check(sold.value.state.cash == balanceBeforeSale + expectedSale and sold.value.state.intake == nil, "Quick Sell must award once and clear intake")
 	local saleReplay = experience:quickSellVehicle(123, dispositionRequest(OP_SELL_A, OP_RECOVERY_B))
 	check(saleReplay.ok and saleReplay.replayed and saleReplay.value.state.cash == sold.value.state.cash, "Quick Sell replay must not duplicate currency")
+	check(experience:startRecovery(123, startRequest(OP_RECOVERY_B, "insurance_recovery")).code == ErrorCodes.CONFLICT and seedCalls() == 2, "sold recovery operation cannot reopen intake or reroll")
 
 	-- Exactly one property upgrade mutates both cash and capacity idempotently.
 	local preUpgrade = experience:getState(123).value

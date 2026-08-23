@@ -15,8 +15,13 @@ local WreckPoolRegistry = require(script.Parent.Definitions.WreckPoolRegistry)
 local AnalyticsDispatcher = require(script.Parent.Services.AnalyticsDispatcher)
 local DevelopmentMemoryAnalytics = require(script.Parent.Services.DevelopmentMemoryAnalytics)
 local IdService = require(script.Parent.Services.IdService)
+local InspectionService = require(script.Parent.Services.InspectionService)
+local PartRemovalService = require(script.Parent.Services.PartRemovalService)
 local PhaseThreeWorldBuilder = require(script.Parent.Services.PhaseThreeWorldBuilder)
+local ProvenanceLedgerService = require(script.Parent.Services.ProvenanceLedgerService)
+local RecoveryDiscoveryIntegrationService = require(script.Parent.Services.RecoveryDiscoveryIntegrationService)
 local RecoveryExperienceService = require(script.Parent.Services.RecoveryExperienceService)
+local RecoveryPartLoopService = require(script.Parent.Services.RecoveryPartLoopService)
 local RemoteSecurityService = require(script.Parent.Services.RemoteSecurityService)
 local ServerSeedService = require(script.Parent.Services.ServerSeedService)
 
@@ -47,11 +52,30 @@ local security = RemoteSecurityService.new()
 local activeLotUserId: number? = nil
 local activeSequences: {[number]: boolean} = {}
 
+local provenanceLedger = ProvenanceLedgerService.new()
+local inspection = InspectionService.new({ contentRegistry = ContentRegistry })
+local recoveryDiscovery = RecoveryDiscoveryIntegrationService.new({
+	inspectionService = inspection,
+	provenanceLedgerService = provenanceLedger,
+})
+local partRemoval = PartRemovalService.new({
+	provenanceLedger = provenanceLedger,
+	contentRegistry = ContentRegistry,
+})
+local recoveryPartLoop = RecoveryPartLoopService.new({
+	recoveryDiscoveryIntegration = recoveryDiscovery,
+	inspectionService = inspection,
+	provenanceLedgerService = provenanceLedger,
+	partRemovalService = partRemoval,
+	contentRegistry = ContentRegistry,
+})
+
 local experience = RecoveryExperienceService.new({
 	poolRegistry = WreckPoolRegistry,
 	contentRegistry = ContentRegistry,
 	seedSource = function() return seedService:nextSeed() end,
 	analyticsDispatcher = analyticsDispatcher,
+	recoveryPartLoopService = recoveryPartLoop,
 })
 
 local function clientResult(result: any): any

@@ -16,6 +16,7 @@ local AnalyticsDispatcher = require(script.Parent.AnalyticsDispatcher)
 local RecoveryService = require(script.Parent.RecoveryService)
 local RecoverySourceViewService = require(script.Parent.RecoverySourceViewService)
 local TransactionBoundary = require(script.Parent.TransactionBoundary)
+local IdService = require(script.Parent.IdService)
 
 local RecoveryExperienceService = {}
 RecoveryExperienceService.__index = RecoveryExperienceService
@@ -56,6 +57,12 @@ function RecoveryExperienceService.new(options: any)
 	assert(type(options) == "table", "options required")
 	assert(type(options.poolRegistry) == "table" and type(options.contentRegistry) == "table", "registries required")
 	assert(type(options.seedSource) == "function", "server seed source required")
+	assert(options.recoveryPartLoopService == nil
+		or (type(options.recoveryPartLoopService) == "table"
+			and type(options.recoveryPartLoopService.registerCommittedRecovery) == "function"
+			and type(options.recoveryPartLoopService.completeDelivery) == "function"), "recoveryPartLoopService must expose the connected loop")
+	assert(options.recoveryPartLoopService == nil or options.onRecoveryPrepared == nil, "connected loop owns the recovery preparation gate")
+	assert(options.deliveryOperationIdFactory == nil or type(options.deliveryOperationIdFactory) == "function", "deliveryOperationIdFactory must be a function")
 	local self = setmetatable({}, RecoveryExperienceService)
 	self._poolRegistry = options.poolRegistry
 	self._contentRegistry = options.contentRegistry
@@ -66,8 +73,16 @@ function RecoveryExperienceService.new(options: any)
 	self._initialAccessTier = options.initialAccessTier or PhaseThreeConfig.InitialAccessTier
 	self._initialStorageCapacity = options.initialStorageCapacity or PhaseThreeConfig.InitialStorageCapacity
 	self._onRecoveryCommitted = options.onRecoveryCommitted
+	self._recoveryPartLoop = options.recoveryPartLoopService
+	self._deliveryOperationIdFactory = options.deliveryOperationIdFactory or IdService.newOperationId
 	self._analytics = options.analyticsDispatcher or AnalyticsDispatcher.new(nil, self._clock)
 	self._boundary = TransactionBoundary.new({ clock = self._clock, onRecord = options.onTransactionRecord })
+	local onRecoveryPrepared = options.onRecoveryPrepared
+	if self._recoveryPartLoop ~= nil then
+		onRecoveryPrepared = function(recovery: any)
+			return self._recoveryPartLoop:registerCommittedRecovery(recovery)
+		end
+	end
 	self._recoveryService = RecoveryService.new({
 		poolRegistry = self._poolRegistry,
 		contentRegistry = self._contentRegistry,
@@ -85,6 +100,7 @@ function RecoveryExperienceService.new(options: any)
 			local session = self._sessions[userId]
 			return if session then session.accessTier else 0
 		end,
+		onRecoveryPrepared = onRecoveryPrepared,
 		onTransactionRecord = options.onRecoveryTransactionRecord,
 	})
 	return self
@@ -123,7 +139,7 @@ end
 function RecoveryExperienceService:_clientRecovery(intake: any): any
 	if intake == nil then return nil end
 	local result = intake.result
-	return {
+	local clientRecovery = {
 		recoveryOperationId = intake.recoveryOperationId,
 		vehicleId = result.vehicleRecord.uid,
 		vehicleDefinitionId = result.selectedVehicleDefinitionId,
@@ -131,13 +147,6 @@ function RecoveryExperienceService:_clientRecovery(intake: any): any
 		trimDefinitionId = result.selectedTrimDefinitionId,
 		poolId = result.poolId,
 		rarityTier = result.rarity.resultTier,
-		conditionBandId = result.conditionBandId,
-		mechanicalHealthPercent = math.floor(result.mechanicalHealth * 100 + 0.5),
-		mileage = result.vehicleRecord.mileage,
-		historyDefinitionId = result.history.historyDefinitionId,
-		estimatedMinimum = result.preliminaryValue.estimatedMinimum,
-		estimatedMaximum = result.preliminaryValue.estimatedMaximum,
-		quickSellOffer = result.preliminaryValue.quickSellValue,
 		state = intake.runtimeState,
 		visualFamily = {
 			id = intake.visualFamily.id,
@@ -146,6 +155,41 @@ function RecoveryExperienceService:_clientRecovery(intake: any): any
 			classification = "PROTOTYPE VISUAL FAMILY",
 		},
 	}
+	if self._recoveryPartLoop == nil then
+		clientRecovery.conditionBandId = result.conditionBandId
+		clientRecovery.mechanicalHealthPercent = math.floor(result.mechanicalHealth * 100 + 0.5)
+		clientRecovery.mileage = result.vehicleRecord.mileage
+		clientRecovery.historyDefinitionId = result.history.historyDefinitionId
+		clientRecovery.estimatedMinimum = result.preliminaryValue.estimatedMinimum
+		clientRecovery.estimatedMaximum = result.preliminaryValue.estimatedMaximum
+		clientRecovery.quickSellOffer = result.preliminaryValue.quickSellValue
+	end
+	return clientRecovery
+end
+
+function RecoveryExperienceService:_newDeliveryOperationId()
+	if self._recoveryPartLoop == nil then return Result.ok(nil) end
+	local operationOk, operationId = pcall(self._deliveryOperationIdFactory)
+	if not operationOk or not Id.isOperationId(operationId) then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.recovery_experience.delivery_operation")
+	end
+	return Result.ok(operationId)
+end
+
+function RecoveryExperienceService:_completeAuthoritativeDelivery(session: any, recoveryOperationId: string)
+	if self._recoveryPartLoop == nil then return Result.ok(true) end
+	local intake = session.intake
+	if intake == nil
+		or intake.recoveryOperationId ~= recoveryOperationId
+		or not Id.isOperationId(intake.deliveryOperationId) then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.recovery_experience.delivery_registration")
+	end
+	return self._recoveryPartLoop:completeDelivery({
+		operationId = intake.deliveryOperationId,
+		actorUserId = session.userId,
+		recoveryId = intake.result.auditId,
+		vehicleId = intake.result.vehicleRecord.uid,
+	})
 end
 
 function RecoveryExperienceService:_clientState(session: any): any
@@ -195,6 +239,7 @@ function RecoveryExperienceService:beginSession(userId: number, sessionId: strin
 		accessTier = self._initialAccessTier,
 		storageCapacity = self._initialStorageCapacity,
 		storedVehicles = {},
+		completedRecoveryOperations = {},
 		intake = nil,
 		presentation = makePresentation(),
 		upgradeOwned = false,
@@ -236,6 +281,9 @@ function RecoveryExperienceService:startRecovery(userId: number, request: any)
 	end
 	local session = self:_session(userId)
 	if session == nil then return Result.err(ErrorCodes.NOT_FOUND, "error.recovery_experience.session_missing") end
+	if session.completedRecoveryOperations[request.operationId] ~= nil then
+		return Result.err(ErrorCodes.CONFLICT, "error.recovery_experience.recovery_completed")
+	end
 	if session.intake ~= nil and session.intake.recoveryOperationId == request.operationId then
 		if session.intake.result.poolId ~= request.poolId then
 			return Result.err(ErrorCodes.CONFLICT, "error.recovery_experience.operation_reused")
@@ -257,6 +305,8 @@ function RecoveryExperienceService:startRecovery(userId: number, request: any)
 		is_second_recovery = isSecondRecovery,
 	})
 	if isSecondRecovery then self:_emit(session, "second_recovery_started", { pool_id = pool.poolId }) end
+	local deliveryOperation = self:_newDeliveryOperationId()
+	if not deliveryOperation.ok then return deliveryOperation end
 	local recovered = self._recoveryService:recover({
 		operationId = request.operationId,
 		playerUserId = userId,
@@ -270,6 +320,7 @@ function RecoveryExperienceService:startRecovery(userId: number, request: any)
 	end
 	session.intake = {
 		recoveryOperationId = request.operationId,
+		deliveryOperationId = deliveryOperation.value,
 		result = result,
 		runtimeState = "InTransit",
 		visualFamily = visualFamilyForSeed(result.generationSeed),
@@ -356,6 +407,8 @@ function RecoveryExperienceService:completeDelivery(userId: number, recoveryOper
 	if session.presentation.stage ~= RecoveryPresentationTypes.Stages.Delivering then
 		return Result.err(ErrorCodes.INVALID_STATE, "error.recovery_experience.delivery_stage")
 	end
+	local authoritativeDelivery = self:_completeAuthoritativeDelivery(session, recoveryOperationId)
+	if not authoritativeDelivery.ok then return authoritativeDelivery end
 	session.intake.runtimeState = "Stored"
 	local transitioned = self:_transitionPresentation(session, RecoveryPresentationTypes.Stages.AwaitingDisposition)
 	if not transitioned.ok then return transitioned end
@@ -371,6 +424,8 @@ function RecoveryExperienceService:recoverPresentation(userId: number, recoveryO
 	if session == nil or session.intake == nil or session.intake.recoveryOperationId ~= recoveryOperationId then
 		return Result.err(ErrorCodes.NOT_FOUND, "error.recovery_experience.recovery_missing")
 	end
+	local authoritativeDelivery = self:_completeAuthoritativeDelivery(session, recoveryOperationId)
+	if not authoritativeDelivery.ok then return authoritativeDelivery end
 	if session.presentation.stage == RecoveryPresentationTypes.Stages.AwaitingDisposition then
 		return Result.ok({ commit = self:_clientRecovery(session.intake), state = self:_clientState(session) })
 	end
@@ -446,6 +501,7 @@ function RecoveryExperienceService:_disposition(userId: number, request: any, di
 				currency_definition_id = "cash",
 			})
 		end
+		session.completedRecoveryOperations[request.recoveryOperationId] = disposition
 		session.intake = nil
 		local transitioned = self:_transitionPresentation(session, RecoveryPresentationTypes.Stages.Idle)
 		if not transitioned.ok then return transitioned end
@@ -460,6 +516,9 @@ function RecoveryExperienceService:storeVehicle(userId: number, request: any)
 end
 
 function RecoveryExperienceService:quickSellVehicle(userId: number, request: any)
+	if self._recoveryPartLoop ~= nil then
+		return Result.err(ErrorCodes.INVALID_STATE, "error.recovery_experience.quick_sell_deferred")
+	end
 	return self:_disposition(userId, request, "quick_sell")
 end
 

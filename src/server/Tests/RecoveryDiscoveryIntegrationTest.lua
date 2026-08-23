@@ -104,9 +104,12 @@ function RecoveryDiscoveryIntegrationTest.run(): number
 	end
 
 	check(BuildConfig.BuildVersion == "0.5.1-recovery-discovery-integration"
-		or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal", "recovery-discovery integration build must remain on an approved descendant")
+		or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal"
+		or BuildConfig.BuildVersion == "0.5.3-crane-recovery-loop-adapter", "recovery-discovery integration build must remain on an approved descendant")
 	check(BuildConfig.FeatureFlagVersion >= 7 and FeatureFlags.RecoveryDiscoveryIntegrationInfrastructure, "integration infrastructure must remain versioned and enabled")
-	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Acquisition and not FeatureFlags.Inspection, "integration must not silently enable remotes or live gameplay")
+	check((not FeatureFlags.RemoteEndpoints and not FeatureFlags.Acquisition)
+		or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice and FeatureFlags.RemoteEndpoints and FeatureFlags.Acquisition), "integration may coexist only with the reviewed Phase 3 intent boundary")
+	check(not FeatureFlags.Inspection, "integration must not expose collector inspection remotely")
 	check(not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations and not FeatureFlags.Monetization, "integration must remain memory-only and commerce-free")
 
 	-- Only server intent enters RecoveryService; generated facts are never accepted in the request.
