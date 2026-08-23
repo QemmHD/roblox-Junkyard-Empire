@@ -1,6 +1,6 @@
 # Canonical Data Contracts
 
-Status: **Owner-approved Phase 0 baseline, deliberately evolved through the provenance-ledger foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
+Status: **Owner-approved Phase 0 baseline, deliberately evolved through the part-removal foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events, custody write sets, part-removal write sets, and part-removal receipts begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
 
 ## PlayerProfile
 
@@ -56,7 +56,7 @@ Starter recovery costs and preliminary/quick-sell values are development plannin
 
 ## ProvenanceEvent
 
-ProvenanceEvent schema v1 is an append-only historical fact for one vehicle or part. It carries a unique history UUID, fixed event definition, sequence, previous-event ID, idempotency operation, server-resolved actor, before/after custody, server timestamps, and closed context. Current event definitions cover creation, first discovery, and ownership transfer.
+ProvenanceEvent schema v1 is an append-only historical fact for one vehicle or part. It carries a unique history UUID, fixed event definition, sequence, previous-event ID, idempotency operation, server-resolved actor, before/after custody, server timestamps, and closed context. Current event definitions cover creation, first discovery, ownership transfer, and paired part removal.
 
 A valid chain begins with creation, preserves entity identity, uses unique event IDs, remains time ordered, and carries owner continuity. The memory ledger exposes no rewrite/delete operation. A later persistent adapter must store an event and its projected record atomically; this build does not claim cross-session durability.
 
@@ -65,6 +65,14 @@ A valid chain begins with creation, preserves entity identity, uses unique event
 Vehicle custody and installed-part custody form one schema-v1 CustodyWriteSet. The transaction request stores vehicle ID, current/destination owner, and a server-resolved set of every installed part ID in its fingerprint. The closed write set stores all corresponding schema-v1 ownership events and schema-v2 record projections; a cross-record validator proves links, owner consistency, cleared locks, and exact bundle membership before any in-memory ledger state changes.
 
 The bundle rejects missing, duplicate, unrelated, stale, locked-by-another-operation, terminal-state, or immutable-identity-substituted records. A matching operation lock is released only in the successful projected result. This remains memory-only infrastructure; it is not a real sale, escrow, or persistence implementation.
+
+## Atomic part removal
+
+PartRemovalWriteSet schema v1 represents one exact part movement across two authoritative schema-v2 records. It contains operation/actor, vehicle, part, source slot, configured destination, projected vehicle and part records, exactly two `PartRemoved` events, and one shared server timestamp. The vehicle no longer references the part in that slot and appends bounded removal evidence. The same part UUID changes from `Installed` to `Inventory`, retains the same owner, and drops its vehicle/slot location links.
+
+PartRemovalReceipt schema v1 is a separate closed client projection. It contains operation, vehicle, exact item/definition, source slot, configured destination, resulting location state, remaining installed-part count, and completion time. It excludes float, definition bounds, wear seeds, mechanical health, originality, matching numbers, original-vehicle identity, owner internals, provenance, value, market data, price, and authoritative record bodies.
+
+Removal requires current vehicle/part ownership, an allowed vehicle state, an exact two-sided installation link, a discovered part, free or matching operation locks, bounded history capacity, and registered immutable identity. A batch sink sees one frozen validated write set before either lineage commits. This remains memory-only infrastructure with no remote, profile storage capacity, physical tool action, real persistence, or economy mutation.
 
 ## InspectionProgress and InspectionView
 
