@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Connected committed recovery, active delivery state, progressive inspection/discovery, provenance, and exact part removal through one server-authoritative memory loop without adding remotes, persistence, commerce, or final UI.
+- Added schema-v1 delivery receipts and atomic discovery write sets, current post-removal inspection projections, aggregate operation/vehicle/part locks, strict ownership and relationship validation, and fail-before-commit discovery batching.
+- Added 172 adversarial connected-loop checks while preserving all 1,220 parent checks; the complete local-file Studio gate passes 1,392/1,392 with zero project warnings/errors, 123/123 source mappings, zero project remotes, and zero mapped Workspace pollution.
 - Added an atomic server-only part-removal transaction that moves one exact discovered part from an owned vehicle slot into abstract player part storage without cloning it or changing custody.
 - Added schema-v1 closed removal write sets and client-safe receipts, paired vehicle/part provenance events, operation locks, exact replay, and 149 adversarial checks covering float/matching/wear immutability, ownership, discovery, links, malformed input, duplicate identity, capacity, sink failure, event collision, reentrancy, and atomic history updates; the complete Studio gate passes 1,091/1,091.
 - Added atomic server custody transfer for a vehicle and its exact installed-part bundle through the existing transaction boundary, with exact replay, owner authorization, configured vehicle states, operation locks, and frozen batch settlement outputs.

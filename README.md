@@ -6,9 +6,9 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 Recovery, Discovery, and Part Removal Integration (controlled draft branch).
 
-This branch combines only the validated PR #16 recovery-to-discovery domain slice and PR #17 atomic part-removal foundation. It preserves both immutable RecoveryResult registration and exact-part movement contracts while adding no player-facing UI, remote, map, real persistence, live economy, commerce, or production publish. Active gameplay, `RemoteEndpoints`, and `Persistence` remain false.
+This branch combines the validated PR #16 recovery-to-discovery domain slice and PR #17 atomic part-removal foundation, then connects them through one active server-memory loop: committed recovery, unique wreck/parts, authoritative delivery to `Stored`, progressive discovery, provenance, and exact part movement into owned storage. It adds no player-facing UI, remote, map, real persistence, live economy, commerce, or production publish. Active gameplay, `RemoteEndpoints`, and `Persistence` remain false.
 
-The player-facing crane and interface branches remain safely isolated and still require the owner's personal Studio and iPhone review before merge. This branch exists to connect authoritative server state only; it does not replace or silently merge the owner-gated presentation work.
+The player-facing crane and interface branches remain safely isolated and still require the owner's personal Studio and iPhone review before merge. The connected server gate passes 1,392/1,392 Studio checks across 13,192 lines of Luau; this branch does not replace or silently merge the owner-gated presentation work.
 
 ## Source of truth
 
