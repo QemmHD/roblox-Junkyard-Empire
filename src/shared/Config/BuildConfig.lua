@@ -3,10 +3,10 @@
 local BuildConfig = {
 	Environment = "Development",
 	Phase = 2,
-	BuildVersion = "0.4.4-part-removal-foundation",
+	BuildVersion = "0.5.2-recovery-discovery-part-removal",
 	ContentVersion = 4,
 	SchemaVersion = 2,
-	FeatureFlagVersion = 8,
+	FeatureFlagVersion = 10,
 	DataStoreNamespace = "JunkyardEmpire_Development_v1",
 	DebugEnabled = true,
 }

@@ -8,6 +8,10 @@ The `0.4.2-provenance-ledger-foundation` branch also creates no remote. Its ledg
 
 The `0.4.3-atomic-custody-foundation` branch also creates no remote. `CustodyTransferService` accepts only operation, server actor, vehicle, expected owner, and destination owner intent; the authoritative server caller supplies the record bundle, and its exact part IDs enter the transaction fingerprint. Prices, balances, item identity, float, event data, and settlement results are never client fields.
 
+The `0.5.1-recovery-discovery-integration` branch also creates no remote. `RecoveryService` still accepts only operation ID, server-resolved player ID, and pool ID; float, matching numbers, owner, price, value, seed, provenance, or outcome fields are rejected. `RecoveryDiscoveryIntegrationService` accepts only the complete server-generated RecoveryResult and exposes player reads through the redacted inspection projection. Its server registration receipt contains hidden part relationships and must never be returned by a future client endpoint.
+
+The `0.4.4-part-removal-foundation` branch also creates no remote. `PartRemovalService` accepts only server-resolved operation, actor, vehicle, exact part, and source slot intent; destination, record bodies, float, matching numbers, ownership, price, value, provenance, and result state are not client fields. Only its closed receipt is suitable for a future client response.
+
 ## Intent model
 
 Clients request intent; servers decide outcomes.

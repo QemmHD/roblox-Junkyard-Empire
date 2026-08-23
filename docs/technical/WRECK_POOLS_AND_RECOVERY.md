@@ -74,6 +74,8 @@ Vehicle/configuration rarity, condition, special history, component rarity, comp
 
 `RecoveryService` accepts only operation ID, server-resolved player ID, and pool ID. It resolves timestamp, seed, access tier, canonical cost, balance, guarantee state, and generation internally. The seed source is invoked without request payload. Unexpected fields such as a submitted price, seed, or timestamp fail validation. The existing transaction boundary caches committed/rejected outcomes and rejects operation-ID reuse with a changed pool. Exact vehicle identity collisions are rejected before charging.
 
+The `0.5.1-recovery-discovery-integration` descendant adds an optional server-only `onRecoveryPrepared` gate. After complete result validation, duplicate checks, and the final balance check, the memory transaction can require successful registration with inspection and provenance before charging or exposing a committed recovery. Exact integration retries are idempotent. This is a development-memory composition seam, not a durable cross-store transaction claim.
+
 The current balance adapter is injected development memory. `FeatureFlags.Persistence`, `EconomyMutations`, `Acquisition`, and `RemoteEndpoints` remain false.
 
 ## Guarantee contract

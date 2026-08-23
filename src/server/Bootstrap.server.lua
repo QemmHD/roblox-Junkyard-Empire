@@ -21,6 +21,8 @@ local collectorDiscoveryTestCount = 0
 local provenanceLedgerTestCount = 0
 local atomicCustodyTestCount = 0
 local partRemovalTestCount = 0
+local recoveryDiscoveryIntegrationTestCount = 0
+local recoveryPartLoopIntegrationTestCount = 0
 if BuildConfig.DebugEnabled then
 	local FoundationContractTest = require(script.Parent.Tests.FoundationContractTest)
 	local PhaseZeroContractTest = require(script.Parent.Tests.PhaseZeroContractTest)
@@ -31,6 +33,8 @@ if BuildConfig.DebugEnabled then
 	local ProvenanceLedgerFoundationTest = require(script.Parent.Tests.ProvenanceLedgerFoundationTest)
 	local AtomicCustodyFoundationTest = require(script.Parent.Tests.AtomicCustodyFoundationTest)
 	local PartRemovalFoundationTest = require(script.Parent.Tests.PartRemovalFoundationTest)
+	local RecoveryDiscoveryIntegrationTest = require(script.Parent.Tests.RecoveryDiscoveryIntegrationTest)
+	local RecoveryPartLoopIntegrationTest = require(script.Parent.Tests.RecoveryPartLoopIntegrationTest)
 	baselineTestCount = FoundationContractTest.run()
 	contractTestCount = PhaseZeroContractTest.run()
 	phaseOneTestCount = PhaseOneCoreLoopTest.run()
@@ -40,11 +44,13 @@ if BuildConfig.DebugEnabled then
 	provenanceLedgerTestCount = ProvenanceLedgerFoundationTest.run()
 	atomicCustodyTestCount = AtomicCustodyFoundationTest.run()
 	partRemovalTestCount = PartRemovalFoundationTest.run()
-	testCount = baselineTestCount + contractTestCount + phaseOneTestCount + masterFoundationTestCount + phaseTwoTestCount + collectorDiscoveryTestCount + provenanceLedgerTestCount + atomicCustodyTestCount + partRemovalTestCount
+	recoveryDiscoveryIntegrationTestCount = RecoveryDiscoveryIntegrationTest.run()
+	recoveryPartLoopIntegrationTestCount = RecoveryPartLoopIntegrationTest.run()
+	testCount = baselineTestCount + contractTestCount + phaseOneTestCount + masterFoundationTestCount + phaseTwoTestCount + collectorDiscoveryTestCount + provenanceLedgerTestCount + atomicCustodyTestCount + partRemovalTestCount + recoveryDiscoveryIntegrationTestCount + recoveryPartLoopIntegrationTestCount
 end
 
 print(string.format(
-	"[JunkyardEmpire] Runtime ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d phaseOneTests=%d masterFoundationTests=%d phaseTwoTests=%d collectorDiscoveryTests=%d provenanceLedgerTests=%d atomicCustodyTests=%d partRemovalTests=%d tests=%d",
+	"[JunkyardEmpire] Runtime ready | environment=%s build=%s schema=%d content=%d baselineTests=%d contractTests=%d phaseOneTests=%d masterFoundationTests=%d phaseTwoTests=%d collectorDiscoveryTests=%d provenanceLedgerTests=%d atomicCustodyTests=%d partRemovalTests=%d recoveryDiscoveryIntegrationTests=%d recoveryPartLoopIntegrationTests=%d tests=%d",
 	BuildConfig.Environment,
 	BuildConfig.BuildVersion,
 	BuildConfig.SchemaVersion,
@@ -58,5 +64,7 @@ print(string.format(
 	provenanceLedgerTestCount,
 	atomicCustodyTestCount,
 	partRemovalTestCount,
+	recoveryDiscoveryIntegrationTestCount,
+	recoveryPartLoopIntegrationTestCount,
 	testCount
 ))
