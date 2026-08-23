@@ -9,6 +9,10 @@ local RemoteIntentValidator = {}
 
 local validators = {
 	operation_id = Id.isOperationId,
+	definition_id = Id.isDefinitionId,
+	boolean = function(value: any): boolean
+		return type(value) == "boolean"
+	end,
 	vehicle_id = function(value: any): boolean
 		return Id.isUniqueId(value, "veh")
 	end,
@@ -52,4 +56,3 @@ function RemoteIntentValidator.validate(intentName: any, payload: any)
 end
 
 return table.freeze(RemoteIntentValidator)
-

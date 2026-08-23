@@ -2,11 +2,11 @@
 
 local BuildConfig = {
 	Environment = "Development",
-	Phase = 2,
-	BuildVersion = "0.5.2-recovery-discovery-part-removal",
+	Phase = 3,
+	BuildVersion = "0.5.3-crane-recovery-loop-adapter",
 	ContentVersion = 4,
 	SchemaVersion = 2,
-	FeatureFlagVersion = 10,
+	FeatureFlagVersion = 11,
 	DataStoreNamespace = "JunkyardEmpire_Development_v1",
 	DebugEnabled = true,
 }

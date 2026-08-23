@@ -198,10 +198,13 @@ function PartRemovalFoundationTest.run(): number
 	end
 
 	check(BuildConfig.BuildVersion == "0.4.4-part-removal-foundation"
-		or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal", "part-removal build must remain on an approved descendant")
+		or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal"
+		or BuildConfig.BuildVersion == "0.5.3-crane-recovery-loop-adapter", "part-removal build must remain on an approved descendant")
 	check(BuildConfig.FeatureFlagVersion >= 8 and FeatureFlags.PartRemovalInfrastructure, "part-removal infrastructure must remain versioned and enabled")
-	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "remotes, persistence, and economy must remain disabled")
-	check(not FeatureFlags.Acquisition and not FeatureFlags.Inspection and not FeatureFlags.Repairs, "player-facing runtime features must remain gated")
+	check((not FeatureFlags.RemoteEndpoints or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice))
+		and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "only the reviewed Phase 3 remotes may coexist; persistence and economy remain disabled")
+	check((not FeatureFlags.Acquisition or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice))
+		and not FeatureFlags.Inspection and not FeatureFlags.Repairs, "only reviewed crane acquisition may be active; inspection and repairs remain gated")
 	check(PartRemovalConfig.Version == 1 and PartRemovalConfig.DestinationDefinitionId == "player_part_storage", "part destination must be configured")
 	check(PartRemovalConfig.MaximumRemovedPartHistory == 64, "part-removal history must remain bounded")
 	check(PartRemovalConfig.AllowedVehicleStates.Stored and PartRemovalConfig.AllowedVehicleStates.InBay and PartRemovalConfig.AllowedVehicleStates.Dismantling, "active removal states must be explicit")

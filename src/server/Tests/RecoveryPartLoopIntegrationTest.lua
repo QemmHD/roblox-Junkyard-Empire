@@ -5,6 +5,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 
 local BuildConfig = require(Shared.Config.BuildConfig)
 local FeatureFlags = require(Shared.Config.FeatureFlags)
+local PhaseThreeConfig = require(Shared.Config.PhaseThreeConfig)
 local RecoveryPartLoopConfig = require(Shared.Config.RecoveryPartLoopConfig)
 local ContentRegistry = require(Shared.Definitions.ContentRegistry)
 local PartRecordTypes = require(Shared.Types.PartRecordTypes)
@@ -219,10 +220,13 @@ function RecoveryPartLoopIntegrationTest.run(): number
 		checks += 1
 	end
 
-	check(BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal", "connected loop must use the controlled integration build")
+	check(BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal"
+		or BuildConfig.BuildVersion == "0.5.3-crane-recovery-loop-adapter", "connected loop must use an approved integration build")
 	check(BuildConfig.FeatureFlagVersion >= 10 and FeatureFlags.RecoveryPartLoopInfrastructure, "connected loop infrastructure must be explicitly versioned")
 	check(FeatureFlags.RecoveryDiscoveryIntegrationInfrastructure and FeatureFlags.PartRemovalInfrastructure, "both reviewed parent foundations must remain enabled")
-	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Acquisition and not FeatureFlags.Inspection, "connected loop must remain server-only and owner-gated")
+	check((not FeatureFlags.RemoteEndpoints and not FeatureFlags.Acquisition)
+		or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice and FeatureFlags.RemoteEndpoints and FeatureFlags.Acquisition), "connected loop may coexist only with the reviewed Phase 3 intent boundary")
+	check(not FeatureFlags.Inspection, "collector inspection must remain server-only and owner-gated")
 	check(not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations and not FeatureFlags.Monetization, "connected loop must add no persistence or commerce")
 	check(RecoveryPartLoopConfig.DeliveryFromState == "InTransit" and RecoveryPartLoopConfig.DeliveryToState == "Stored", "delivery transition must stay explicit")
 	check(RecoveryPartLoopConfig.VehicleDiscoveryActionDefinitionId == "inspection_walkaround", "walkaround must own vehicle discovery")
@@ -234,7 +238,18 @@ function RecoveryPartLoopIntegrationTest.run(): number
 		local isPlatformChatRemote = defaultChatRemotes ~= nil and descendant:IsDescendantOf(defaultChatRemotes)
 		if isRemote and not isPlatformChatRemote then projectRemoteCount += 1 end
 	end
-	check(projectRemoteCount == 0, "connected loop must introduce no project-owned remotes")
+	if BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice then
+		-- Bootstrap and the Phase 3 runtime are sibling server scripts, so the runtime may
+		-- not have created its approved intent pair when this synchronous test reaches it.
+		check(projectRemoteCount == 0 or projectRemoteCount == 2, "connected loop may observe only the reviewed Phase 3 intent pair")
+		local phaseThreeRemotes = ReplicatedStorage:FindFirstChild(PhaseThreeConfig.RemoteFolderName)
+		local intentRemote = if phaseThreeRemotes then phaseThreeRemotes:FindFirstChild(PhaseThreeConfig.IntentRemoteName) else nil
+		local stateRemote = if phaseThreeRemotes then phaseThreeRemotes:FindFirstChild(PhaseThreeConfig.StateRemoteName) else nil
+		check(projectRemoteCount == 0 or (intentRemote ~= nil and intentRemote:IsA("RemoteFunction")), "Phase 3 intent boundary must retain its approved RemoteFunction")
+		check(projectRemoteCount == 0 or (stateRemote ~= nil and stateRemote:IsA("RemoteEvent")), "Phase 3 state boundary must retain its approved RemoteEvent")
+	else
+		check(projectRemoteCount == 0, "server-only connected loop must introduce no remotes")
+	end
 
 	local capturedDiscoveryWriteSet = nil
 	local main = harness({

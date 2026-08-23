@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Bound the reviewed crane recovery presentation to the existing authoritative active-wreck loop so one committed recovery carries the exact unique vehicle, parts, permanent floats, matching identity, and provenance through delivery, progressive discovery, and exact-part movement.
+- Required server-owned collectible registration before charge, authoritative `InTransit` to `Stored` delivery before presentation advancement, one replay-safe server delivery operation, and post-disposition recovery-operation closure.
+- Redacted undiscovered condition, mileage, history, appraisal, and quick-sell authority from the client presentation; added explicit inspection-required states and locked the legacy uninspected Quick Sell path.
+- Added 109 adapter checks and expanded connected replay coverage; the complete disposable Studio gate passes 1,640/1,640 with zero unexpected warnings/errors, 140/140 source mappings, deterministic place hashes, and no saved Workspace/remotes pollution.
 - Connected committed recovery, active delivery state, progressive inspection/discovery, provenance, and exact part removal through one server-authoritative memory loop without adding remotes, persistence, commerce, or final UI.
 - Added schema-v1 delivery receipts and atomic discovery write sets, current post-removal inspection projections, aggregate operation/vehicle/part locks, strict ownership and relationship validation, and fail-before-commit discovery batching.
 - Added 172 adversarial connected-loop checks while preserving all 1,220 parent checks; the complete local-file Studio gate passes 1,392/1,392 with zero project warnings/errors, 123/123 source mappings, zero project remotes, and zero mapped Workspace pollution.
@@ -18,6 +22,12 @@
 - Added a server-only collector-discovery foundation on isolated branch `codex/collector-discovery-foundation` while the crane recovery PR remains draft and owner-playtest blocked.
 - Added a validated nine-fact/seven-action inspection graph, owner-authorized idempotent memory progress, exact definition-relative float metrics, and recursively frozen projections that omit all unrevealed and settlement-sensitive facts.
 - Added 79 collector-discovery checks while preserving the complete 623-check Phase 2 gate; a real local-file Studio server run passes 702/702 with zero project Output warnings/errors and no remotes.
+- Merged approved PR #4 / Phase 2 into `main`, reran its 623-check critical gate, and created `codex/phase-3-crane-vertical-slice` from merge commit `1760af7`.
+- Added the player-facing crane recovery vertical slice: industrial terminal, server-derived source intelligence, committed-result reel, skip/reduced-motion handling, controlled gantry delivery, recovery failsafe, and five clearly temporary fictional visual proxy families.
+- Added one runtime-only functional player lot, starter hangar, central salvage landmark, five future-lot shells, grounded Quick Sell and property-upgrade interactions, and an exterior storage expansion that changes both capacity and the physical property.
+- Added an industrial UI token system, responsive terminal/disposition/upgrade surfaces, gamepad selection, touch-safe compact layout, restrained presentation/audio feedback, and an audited temporary Creator Store audio catalog.
+- Added exact Phase 3 remote-intent schemas, rate limits, proximity/state checks, replay-safe Store/Quick Sell/upgrade settlement, and development-memory analytics for the complete recovery presentation loop.
+- Added 133 Phase 3 checks while preserving all 623 prior checks; real Studio now passes 756/756 with zero unexpected warnings/errors and 101/101 filesystem/Studio source parity.
 - Merged approved PR #3 / Master Phase 1 into `main`, then created controlled branch `codex/phase-2-wreck-pools` from merge commit `45a30a5`.
 - Added three server-only recovery source prototypes: Municipal Tow Load, Insurance Recovery, and Collector Recovery, with immutable versioned IDs and distinct cost, trim, condition, completeness, originality, rare-component, damage, history, guarantee, and planning configurations.
 - Added stable weighted selection, uniform/weighted-bucket/bimodal/truncated-normal-like float generation, compatible deterministic part generation, preliminary multidimensional valuation, and explicitly isolated RNG namespaces.

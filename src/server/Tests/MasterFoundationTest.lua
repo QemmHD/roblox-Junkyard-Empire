@@ -166,13 +166,15 @@ function MasterFoundationTest.run(): number
 			or BuildConfig.BuildVersion == "0.4.2-provenance-ledger-foundation"
 			or BuildConfig.BuildVersion == "0.4.3-atomic-custody-foundation"
 			or BuildConfig.BuildVersion == "0.4.4-part-removal-foundation"
+			or BuildConfig.BuildVersion == "0.5.0-phase-3-crane-vertical-slice"
 			or BuildConfig.BuildVersion == "0.5.1-recovery-discovery-integration"
-			or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal",
+			or BuildConfig.BuildVersion == "0.5.2-recovery-discovery-part-removal"
+			or BuildConfig.BuildVersion == "0.5.3-crane-recovery-loop-adapter",
 		"master foundation must remain on an approved descendant build"
 	)
 	check(BuildConfig.SchemaVersion == 2 and BuildConfig.ContentVersion >= 3, "schema and content versions must be independent")
 	check(FeatureFlags.FoundationArchitecture, "foundation architecture must be enabled")
-	check(not FeatureFlags.CoreDomainPrototype and not FeatureFlags.RemoteEndpoints, "prototype runtime and remotes must be disabled")
+	check(not FeatureFlags.CoreDomainPrototype and (not FeatureFlags.RemoteEndpoints or (BuildConfig.Phase == 3 and FeatureFlags.CraneRecoveryVerticalSlice)), "superseded prototype must remain disabled and remotes require approved Phase 3 scope")
 	check(not FeatureFlags.Persistence and not FeatureFlags.Monetization, "real persistence and commerce must remain disabled")
 
 	-- Definitions and cross-reference validation.

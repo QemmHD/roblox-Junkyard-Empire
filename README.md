@@ -4,11 +4,15 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Recovery, Discovery, and Part Removal Integration (controlled draft branch).
+Phase 3 - Crane Recovery and Collectible Loop Adapter (controlled draft branch).
 
-This branch combines the validated PR #16 recovery-to-discovery domain slice and PR #17 atomic part-removal foundation, then connects them through one active server-memory loop: committed recovery, unique wreck/parts, authoritative delivery to `Stored`, progressive discovery, provenance, and exact part movement into owned storage. It adds no player-facing UI, remote, map, real persistence, live economy, commerce, or production publish. Active gameplay, `RemoteEndpoints`, and `Persistence` remain false.
+This branch combines the owner-gated Phase 3 crane recovery vertical slice with the validated server loop from draft PR #18. The Phase 2 probability engine remains the sole recovery authority; the adapter must register the exact committed `RecoveryResult`, transition the same active vehicle to `Stored` at the crane delivery checkpoint, and preserve progressive inspection, unique parts, permanent floats, matching identity, provenance, and exact part removal.
 
-The player-facing crane and interface branches remain safely isolated and still require the owner's personal Studio and iPhone review before merge. The connected server gate passes 1,392/1,392 Studio checks across 13,192 lines of Luau; this branch does not replace or silently merge the owner-gated presentation work.
+The existing runtime-only yard, crane, temporary fictional proxies, interface, audio, disposition prototype, and property upgrade remain unchanged presentation dependencies from PR #5. They are not approved for merge by this integration work and still require the owner's Studio and iPhone playtest.
+
+This remains a development-memory prototype: no production persistence, commerce, paid randomness, restoration, trading, auctions, final vehicle catalog, live analytics dispatch, or production publish is authorized. Client presentation cannot choose a wreck, part, float, matching status, owner, value, or delivery result.
+
+Current checkpoint: the connected disposable Studio build passes 1,640/1,640 server checks with zero unexpected warnings/errors. See `docs/technical/CRANE_RECOVERY_LOOP_ADAPTER.md` and `docs/production/CRANE_RECOVERY_LOOP_ADAPTER_REPORT.md` for the exact boundary, evidence, and remaining owner gates.
 
 ## Source of truth
 
@@ -21,6 +25,7 @@ The baseline product and production specification is *Junkyard Empire - Complete
 - `docs/technical/` - runtime architecture, risks, security, and data contracts
 - `src/shared/` - replicated definitions, types, validation, and utilities
 - `src/server/` - server-owned runtime logic
+- `src/client/` - untrusted input and player-facing presentation controllers
 - `tests/` - deterministic and runtime test specifications
 - `builds/release-manifests/` - versioned release evidence
 
