@@ -55,6 +55,9 @@ function FoundationValidator.validate()
 	if FeatureFlags.ProvenanceInfrastructure ~= true then
 		return Result.err("FOUNDATION_PROVENANCE_FLAGS", "error.foundation.provenance_flags")
 	end
+	if FeatureFlags.RecoveryDiscoveryIntegrationInfrastructure ~= true then
+		return Result.err("FOUNDATION_RECOVERY_DISCOVERY_FLAGS", "error.foundation.recovery_discovery_flags")
+	end
 
 	for _, flagName in deferredFlags do
 		if FeatureFlags[flagName] ~= false then
@@ -78,7 +81,7 @@ function FoundationValidator.validate()
 	end
 
 	return Result.ok({
-		checks = 9 + #deferredFlags,
+		checks = 10 + #deferredFlags,
 		environment = BuildConfig.Environment,
 		buildVersion = BuildConfig.BuildVersion,
 		vehicleDefinitionCount = contentValidation.value.vehicleCount,

@@ -6,6 +6,8 @@ The `0.4.1-collector-discovery-foundation` branch also creates no remote. `Inspe
 
 The `0.4.2-provenance-ledger-foundation` branch also creates no remote. Its ledger accepts only server-internal semantic append inputs; callers cannot submit event IDs, entity IDs, prior owner, timestamps, sequence, previous-event links, or arbitrary metadata. Any future endpoint must resolve actor and authoritative record before invoking this service through a transaction boundary.
 
+The `0.5.1-recovery-discovery-integration` branch also creates no remote. `RecoveryService` still accepts only operation ID, server-resolved player ID, and pool ID; float, matching numbers, owner, price, value, seed, provenance, or outcome fields are rejected. `RecoveryDiscoveryIntegrationService` accepts only the complete server-generated RecoveryResult and exposes player reads through the redacted inspection projection. Its server registration receipt contains hidden part relationships and must never be returned by a future client endpoint.
+
 ## Intent model
 
 Clients request intent; servers decide outcomes.

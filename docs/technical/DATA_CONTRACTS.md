@@ -1,6 +1,6 @@
 # Canonical Data Contracts
 
-Status: **Owner-approved Phase 0 baseline, deliberately evolved through the provenance-ledger foundation on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events begin at schema v1. VehicleRecord and PartRecord did not change in this slice, so no saved-record migration was required.
+Status: **Owner-approved Phase 0 baseline, deliberately evolved through the recovery-to-discovery integration on August 22, 2026.** PlayerProfile remains schema v1; VehicleRecord and PartRecord remain schema v2; RecoveryResult is schema v2; provenance events begin at schema v1; the server-only RecoveryDiscovery receipt begins at schema v1. No saved-record schema changed in this slice, so no migration was required.
 
 ## PlayerProfile
 
@@ -67,6 +67,12 @@ InspectionProgress schema v1 is a player/vehicle/recovery-audit record containin
 InspectionView schema v1 is a derived, immutable projection rather than an authoritative saved item. It includes ordered unknown facts, available/locked actions, and only the currently earned vehicle/part fields. Server generation seed, guarantee state, exact internal valuation, quick-sell value, recovery cost, and undiscovered collector facts never enter the view.
 
 CollectorFloatMetrics schema v1 derives exact definition bounds, allowed range, distance from minimum, normalized float, 0-100 range percentile, absolute condition band, and an explicitly heuristic range-position rarity band. It never mutates or rounds the PartRecord's permanent `originalFloat`.
+
+## RecoveryDiscovery registration receipt
+
+RecoveryDiscovery registration receipt schema v1 is a recursively frozen server-domain integration record. It identifies the recovery/transaction, exact vehicle, owner, source pool, generation time, structural condition, exact installed slot-to-part relationships, and expected part/genesis counts. Validation is closed-field, finite, namespaced, duplicate-safe, and cross-counted.
+
+The receipt is not a saved vehicle/part replacement and is not a client view model. The existing RecoveryResult, VehicleRecord, PartRecord, ProvenanceEvent, and InspectionProgress/View remain authoritative for their domains. In particular, installed part IDs in the receipt stay server-only until `DiscoveryProjectionService` reveals component inventory.
 
 ## Transaction records
 
