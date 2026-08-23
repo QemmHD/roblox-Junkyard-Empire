@@ -101,7 +101,8 @@ function AtomicCustodyFoundationTest.run(): number
 		or BuildConfig.BuildVersion == "0.4.4-custody-journal-recovery"
 		or BuildConfig.BuildVersion == "0.4.5-custody-state-hydration"
 		or BuildConfig.BuildVersion == "0.4.6-custody-snapshot-repository"
-		or BuildConfig.BuildVersion == "0.4.7-custody-startup-recovery", "atomic custody build must remain on an approved descendant")
+		or BuildConfig.BuildVersion == "0.4.7-custody-startup-recovery"
+		or BuildConfig.BuildVersion == "0.4.8-custody-recovery-lease", "atomic custody build must remain on an approved descendant")
 	check(BuildConfig.FeatureFlagVersion >= 7 and FeatureFlags.AtomicCustodyInfrastructure, "atomic custody infrastructure must remain versioned and enabled")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "custody runtime, persistence, and economy must remain disabled")
 	check(CustodyConfig.Version == 1 and CustodyConfig.TransferableVehicleStates.InTransit, "custody states must be explicit configuration")

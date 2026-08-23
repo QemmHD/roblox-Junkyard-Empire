@@ -3,10 +3,10 @@
 local BuildConfig = {
 	Environment = "Development",
 	Phase = 2,
-	BuildVersion = "0.4.7-custody-startup-recovery",
+	BuildVersion = "0.4.8-custody-recovery-lease",
 	ContentVersion = 4,
 	SchemaVersion = 2,
-	FeatureFlagVersion = 11,
+	FeatureFlagVersion = 12,
 	DataStoreNamespace = "JunkyardEmpire_Development_v1",
 	DebugEnabled = true,
 }

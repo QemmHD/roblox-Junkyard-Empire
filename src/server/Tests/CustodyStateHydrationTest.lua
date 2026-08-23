@@ -105,8 +105,9 @@ function CustodyStateHydrationTest.run(): number
 
 	check(BuildConfig.BuildVersion == "0.4.5-custody-state-hydration"
 		or BuildConfig.BuildVersion == "0.4.6-custody-snapshot-repository"
-		or BuildConfig.BuildVersion == "0.4.7-custody-startup-recovery", "custody hydration build must remain on an approved descendant")
-	check((BuildConfig.FeatureFlagVersion == 9 or BuildConfig.FeatureFlagVersion == 10 or BuildConfig.FeatureFlagVersion == 11)
+		or BuildConfig.BuildVersion == "0.4.7-custody-startup-recovery"
+		or BuildConfig.BuildVersion == "0.4.8-custody-recovery-lease", "custody hydration build must remain on an approved descendant")
+	check((BuildConfig.FeatureFlagVersion == 9 or BuildConfig.FeatureFlagVersion == 10 or BuildConfig.FeatureFlagVersion == 11 or BuildConfig.FeatureFlagVersion == 12)
 		and FeatureFlags.CustodyStateHydrationInfrastructure, "custody hydration infrastructure must remain versioned and enabled")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "hydration slice must not enable remotes, real persistence, or economy mutation")
 	check(CustodyRecoveryTypes.CURRENT_SCHEMA_VERSION == 1, "custody recovery outcome must be schema-versioned")

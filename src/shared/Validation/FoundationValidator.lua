@@ -4,6 +4,7 @@ local BuildConfig = require(script.Parent.Parent.Config.BuildConfig)
 local FeatureFlags = require(script.Parent.Parent.Config.FeatureFlags)
 local ContentRegistry = require(script.Parent.Parent.Definitions.ContentRegistry)
 local InspectionConfig = require(script.Parent.Parent.Config.InspectionConfig)
+local CustodyRecoveryLeaseConfig = require(script.Parent.Parent.Config.CustodyRecoveryLeaseConfig)
 local VehicleTypes = require(script.Parent.Parent.Types.VehicleTypes)
 local Result = require(script.Parent.Parent.Util.Result)
 local ContentRegistryValidator = require(script.Parent.ContentRegistryValidator)
@@ -70,6 +71,15 @@ function FoundationValidator.validate()
 	if FeatureFlags.CustodyStartupRecoveryInfrastructure ~= true then
 		return Result.err("FOUNDATION_CUSTODY_STARTUP_RECOVERY_FLAGS", "error.foundation.custody_startup_recovery_flags")
 	end
+	if FeatureFlags.CustodyRecoveryLeaseInfrastructure ~= true then
+		return Result.err("FOUNDATION_CUSTODY_RECOVERY_LEASE_FLAGS", "error.foundation.custody_recovery_lease_flags")
+	end
+	if CustodyRecoveryLeaseConfig.Version ~= 1
+		or type(CustodyRecoveryLeaseConfig.MaxEpoch) ~= "number"
+		or CustodyRecoveryLeaseConfig.MaxEpoch < 1
+		or CustodyRecoveryLeaseConfig.MaxEpoch % 1 ~= 0 then
+		return Result.err("FOUNDATION_CUSTODY_RECOVERY_LEASE_CONFIG", "error.foundation.custody_recovery_lease_config")
+	end
 
 	for _, flagName in deferredFlags do
 		if FeatureFlags[flagName] ~= false then
@@ -93,7 +103,7 @@ function FoundationValidator.validate()
 	end
 
 	return Result.ok({
-		checks = 12 + #deferredFlags,
+		checks = 14 + #deferredFlags,
 		environment = BuildConfig.Environment,
 		buildVersion = BuildConfig.BuildVersion,
 		vehicleDefinitionCount = contentValidation.value.vehicleCount,

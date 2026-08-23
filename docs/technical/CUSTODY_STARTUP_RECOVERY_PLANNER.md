@@ -68,11 +68,13 @@ There is deliberately no automatic clear, delete, or client override. Production
 
 ## Recovery report
 
-Each successful planner invocation stores and returns one deeply frozen schema-v1 report with:
+Each successful planner invocation now stores and returns one deeply frozen schema-v2 report with:
 
 - unique server-generated run ID;
+- the acquired lease epoch;
 - start and completion times;
 - a `clockDegraded` marker if only the completion clock failed;
+- cooperative cancellation state, the configured operation budget, and cursor before/after evidence;
 - bounded aggregate counts; and
 - one sorted closed entry per considered operation.
 
@@ -82,6 +84,6 @@ Completion-clock failure does not erase completed recovery evidence: the report 
 
 ## Scope locks and production gap
 
-`CustodyStartupRecoveryInfrastructure` enables memory-domain tests only. `Persistence`, `RemoteEndpoints`, acquisition, economy mutation, analytics dispatch, monetization, and multiplayer economy remain false.
+`CustodyStartupRecoveryInfrastructure` and `CustodyRecoveryLeaseInfrastructure` enable memory-domain tests only. `Persistence`, `RemoteEndpoints`, acquisition, economy mutation, analytics dispatch, monetization, and multiplayer economy remain false.
 
 This slice does not provide automatic startup wiring, a cross-server leader/lease, durable attempts/reports/quarantine, time-based backoff, jitter, cancellation, shutdown coordination, operator tooling, alerts, metrics export, snapshot capture atomicity, DataStore budgets, or load tests. Those remain required before valuable custody recovery can run in production.

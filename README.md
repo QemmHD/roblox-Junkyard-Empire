@@ -4,11 +4,11 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Independent Custody Startup Recovery Planner Foundation (draft, stacked on the validated custody-snapshot branch).
+Independent Custody Recovery Lease Foundation (draft, stacked on the validated startup-recovery branch).
 
-All 1,225 checks from the custody-snapshot branch remain preserved. This isolated branch adds deterministic bounded startup enumeration, round-robin fairness under reduced per-run budgets, transient retry accounting, permanent/retry-exhausted quarantine, and frozen schema-v1 recovery reports. The complete real local-file Studio gate passes 1,305/1,305. `CustodyStartupRecoveryInfrastructure` is enabled for domain validation while active gameplay, `RemoteEndpoints`, `AnalyticsDispatch`, and `Persistence` remain false. There is no new player-facing UI, remote, map, DataStore, live economy, commerce, or production publish.
+All 1,305 checks from the startup-recovery branch remain preserved. This isolated branch adds a validated memory-only lease epoch, exclusive recovery execution, exact cancellation tokens, a resumable operation-ID cursor, and schema-v2 recovery reports with explicit lease/cursor evidence. The complete real local-file Studio gate passes 1,371/1,371. `CustodyRecoveryLeaseInfrastructure` is enabled for domain validation while automatic startup, active gameplay, `RemoteEndpoints`, `AnalyticsDispatch`, and `Persistence` remain false. There is no new player-facing UI, remote, map, DataStore, live economy, commerce, or production publish.
 
-The separate player-facing crane recovery work in draft PR #5 and interface/model polish in draft PR #7 remain safely isolated from this branch. They still require the owner's personal Studio playtest before merge.
+The separate player-facing crane recovery work in draft PR #5 and interface/model polish branches remain safely isolated. They still require the owner's personal Studio playtest before merge. The next engineering slice should connect committed crane recovery identity to progressive collector discovery rather than extending persistence infrastructure again.
 
 ## Source of truth
 
