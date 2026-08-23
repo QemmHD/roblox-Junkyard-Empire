@@ -167,8 +167,9 @@ function CustodySnapshotRepositoryTest.run(): number
 	end
 
 	check(BuildConfig.BuildVersion == "0.4.6-custody-snapshot-repository"
-		or BuildConfig.BuildVersion == "0.4.7-custody-startup-recovery", "snapshot build must remain on an approved descendant")
-	check((BuildConfig.FeatureFlagVersion == 10 or BuildConfig.FeatureFlagVersion == 11)
+		or BuildConfig.BuildVersion == "0.4.7-custody-startup-recovery"
+		or BuildConfig.BuildVersion == "0.4.8-custody-recovery-lease", "snapshot build must remain on an approved descendant")
+	check((BuildConfig.FeatureFlagVersion == 10 or BuildConfig.FeatureFlagVersion == 11 or BuildConfig.FeatureFlagVersion == 12)
 		and FeatureFlags.CustodySnapshotInfrastructure, "snapshot infrastructure must remain versioned and enabled")
 	check(FeatureFlags.CustodyStateHydrationInfrastructure and FeatureFlags.CustodyJournalInfrastructure, "snapshot infrastructure must preserve parent custody flags")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "snapshot slice must not enable remotes, real persistence, or economy mutation")

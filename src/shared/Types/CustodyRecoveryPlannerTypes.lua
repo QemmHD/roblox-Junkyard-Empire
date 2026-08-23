@@ -14,9 +14,14 @@ export type RecoveryReportEntry = {
 export type StartupRecoveryReport = {
 	schemaVersion: number,
 	runId: string,
+	leaseEpoch: number,
 	startedAt: number,
 	completedAt: number,
 	clockDegraded: boolean,
+	cancelled: boolean,
+	operationBudget: number,
+	cursorBeforeOperationId: string?,
+	cursorAfterOperationId: string?,
 	listedCount: number,
 	consideredCount: number,
 	attemptedCount: number,
@@ -39,7 +44,8 @@ export type QuarantineRecord = {
 }
 
 local CustodyRecoveryPlannerTypes = {
-	CURRENT_SCHEMA_VERSION = 1,
+	CURRENT_SCHEMA_VERSION = 2,
+	QUARANTINE_SCHEMA_VERSION = 1,
 	Statuses = table.freeze({
 		Recovered = "Recovered",
 		Replayed = "Replayed",

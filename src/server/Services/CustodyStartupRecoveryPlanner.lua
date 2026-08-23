@@ -10,7 +10,9 @@ local ErrorCodes = require(Shared.Util.ErrorCodes)
 local Id = require(Shared.Util.Id)
 local Result = require(Shared.Util.Result)
 local ValueValidator = require(Shared.Validation.ValueValidator)
+local CustodyRecoveryLeaseValidator = require(Shared.Validation.CustodyRecoveryLeaseValidator)
 local CustodyRecoveryPlannerValidator = require(Shared.Validation.CustodyRecoveryPlannerValidator)
+local MemoryCustodyRecoveryLeaseStore = require(script.Parent.Parent.Adapters.MemoryCustodyRecoveryLeaseStore)
 local IdService = require(script.Parent.IdService)
 
 local CustodyStartupRecoveryPlanner = {}
@@ -40,6 +42,30 @@ local function normalizedFailure(outcome: any): any
 	return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.custody_recovery_planner.executor")
 end
 
+local function validLeaseStore(value: any): boolean
+	if type(value) ~= "table" then return false end
+	for _, methodName in {
+		"acquire",
+		"getActiveLease",
+		"requestCancellation",
+		"isCancellationRequested",
+		"checkpoint",
+		"getCursor",
+		"release",
+	} do
+		if type(value[methodName]) ~= "function" then return false end
+	end
+	return true
+end
+
+local function cursorStartIndex(operationIds: {string}, nextOperationId: string?): number
+	if #operationIds == 0 or nextOperationId == nil then return 1 end
+	for index, operationId in operationIds do
+		if operationId >= nextOperationId then return index end
+	end
+	return 1
+end
+
 function CustodyStartupRecoveryPlanner.new(options: any)
 	assert(type(options) == "table", "options required")
 	assert(type(options.snapshotRepository) == "table"
@@ -52,9 +78,12 @@ function CustodyStartupRecoveryPlanner.new(options: any)
 	assert(validBound(maxOperations, CustodyRecoveryPlannerConfig.MaxOperationsPerRun), "valid maxOperationsPerRun required")
 	assert(validBound(maxAttempts, CustodyRecoveryPlannerConfig.MaxAttemptsPerOperation), "valid maxAttemptsPerOperation required")
 	assert(validBound(maxReports, CustodyRecoveryPlannerConfig.MaxReports), "valid maxReports required")
+	local leaseStore = options.leaseStore or MemoryCustodyRecoveryLeaseStore.new()
+	assert(validLeaseStore(leaseStore), "valid leaseStore required")
 	local self = setmetatable({}, CustodyStartupRecoveryPlanner)
 	self._repository = options.snapshotRepository
 	self._hydrationService = options.hydrationService
+	self._leaseStore = leaseStore
 	self._clock = options.clock or os.time
 	self._runIdFactory = options.runIdFactory or IdService.newOperationId
 	self._maxOperationsPerRun = maxOperations
@@ -65,8 +94,18 @@ function CustodyStartupRecoveryPlanner.new(options: any)
 	self._quarantineCount = 0
 	self._reports = {}
 	self._reportCount = 0
-	self._nextOperationIndex = 1
 	return self
+end
+
+function CustodyStartupRecoveryPlanner:_storeCall(methodName: string, arguments: any)
+	local method = self._leaseStore[methodName]
+	local argumentCount = arguments.n or #arguments
+	local callOk, outcome = pcall(method, self._leaseStore, table.unpack(arguments, 1, argumentCount))
+	if not callOk or type(outcome) ~= "table" or type(outcome.ok) ~= "boolean" then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.custody_recovery_lease.store")
+	end
+	if not outcome.ok then return normalizedFailure(outcome) end
+	return outcome
 end
 
 function CustodyStartupRecoveryPlanner:_operationIds()
@@ -98,7 +137,7 @@ function CustodyStartupRecoveryPlanner:_quarantineOperation(operationId: string,
 		return Result.err(ErrorCodes.INVALID_STATE, "error.custody_recovery_planner.quarantine_capacity")
 	end
 	local record = {
-		schemaVersion = CustodyRecoveryPlannerTypes.CURRENT_SCHEMA_VERSION,
+		schemaVersion = CustodyRecoveryPlannerTypes.QUARANTINE_SCHEMA_VERSION,
 		operationId = operationId,
 		attemptCount = attemptCount,
 		code = failure.code,
@@ -110,6 +149,175 @@ function CustodyStartupRecoveryPlanner:_quarantineOperation(operationId: string,
 	self._quarantine[operationId] = copy(record)
 	self._quarantineCount += 1
 	return Result.ok(record)
+end
+
+function CustodyStartupRecoveryPlanner:_checkpoint(lease: any, nextOperationId: string?, lastCompletedOperationId: string?)
+	local outcome = self:_storeCall("checkpoint", table.pack(
+		lease.runId,
+		lease.epoch,
+		nextOperationId,
+		lastCompletedOperationId,
+		lease.acquiredAt
+	))
+	if not outcome.ok then return outcome end
+	local validation = CustodyRecoveryLeaseValidator.validateCursor(outcome.value)
+	if not validation.ok then return validation end
+	if outcome.value.epoch ~= lease.epoch then
+		return Result.err(ErrorCodes.CONFLICT, "error.custody_recovery_lease.cursor_epoch")
+	end
+	return outcome
+end
+
+function CustodyStartupRecoveryPlanner:_runWithLease(lease: any)
+	local cursorOutcome = self:_storeCall("getCursor", {})
+	if not cursorOutcome.ok then return cursorOutcome end
+	local cursorValidation = CustodyRecoveryLeaseValidator.validateCursor(cursorOutcome.value)
+	if not cursorValidation.ok then return cursorValidation end
+	local cursorBeforeOperationId = cursorOutcome.value.nextOperationId
+	local lastCompletedOperationId = cursorOutcome.value.lastCompletedOperationId
+
+	local listed = self:_operationIds()
+	if not listed.ok then return listed end
+	local statuses = CustodyRecoveryPlannerTypes.Statuses
+	local operationBudget = self._maxOperationsPerRun
+	local selectedCount = math.min(#listed.value, operationBudget)
+	local selectedOperationIds = {}
+	local nextWindowOperationId = nil
+	if selectedCount > 0 then
+		local startIndex = cursorStartIndex(listed.value, cursorBeforeOperationId)
+		for offset = 0, selectedCount - 1 do
+			local index = ((startIndex - 1 + offset) % #listed.value) + 1
+			table.insert(selectedOperationIds, listed.value[index])
+		end
+		local nextWindowIndex = ((startIndex - 1 + selectedCount) % #listed.value) + 1
+		nextWindowOperationId = listed.value[nextWindowIndex]
+	end
+
+	local initialCheckpoint = self:_checkpoint(lease, selectedOperationIds[1], lastCompletedOperationId)
+	if not initialCheckpoint.ok then return initialCheckpoint end
+
+	local entries = {}
+	local attemptedCount = 0
+	local recoveredCount = 0
+	local replayedCount = 0
+	local deferredCount = 0
+	local quarantinedCount = 0
+	local skippedQuarantinedCount = 0
+	local cancelled = false
+	for index, operationId in selectedOperationIds do
+		local cancellation = self:_storeCall("isCancellationRequested", { lease.runId, lease.epoch })
+		if not cancellation.ok then return cancellation end
+		if type(cancellation.value) ~= "boolean" then
+			return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.custody_recovery_lease.cancellation_state")
+		end
+		if cancellation.value then
+			cancelled = true
+			break
+		end
+
+		local quarantined = self._quarantine[operationId]
+		if quarantined ~= nil then
+			table.insert(entries, {
+				operationId = operationId,
+				status = statuses.Quarantined,
+				attempted = false,
+				attemptCount = quarantined.attemptCount,
+				code = quarantined.code,
+				messageKey = quarantined.messageKey,
+			})
+			quarantinedCount += 1
+			skippedQuarantinedCount += 1
+		else
+			local attemptCount = (self._attempts[operationId] or 0) + 1
+			self._attempts[operationId] = attemptCount
+			attemptedCount += 1
+			local executionOk, outcome = pcall(function()
+				return self._hydrationService:hydrateAndReconcile(operationId)
+			end)
+			if executionOk and type(outcome) == "table" and outcome.ok == true then
+				local status = if outcome.replayed then statuses.Replayed else statuses.Recovered
+				table.insert(entries, {
+					operationId = operationId,
+					status = status,
+					attempted = true,
+					attemptCount = attemptCount,
+					code = nil,
+					messageKey = nil,
+				})
+				if status == statuses.Replayed then replayedCount += 1 else recoveredCount += 1 end
+				self._attempts[operationId] = nil
+			else
+				local failure = normalizedFailure(if executionOk then outcome else nil)
+				local retryable = CustodyRecoveryPlannerConfig.RetryableCodes[failure.code] == true
+				if retryable and attemptCount < self._maxAttemptsPerOperation then
+					table.insert(entries, {
+						operationId = operationId,
+						status = statuses.Deferred,
+						attempted = true,
+						attemptCount = attemptCount,
+						code = failure.code,
+						messageKey = failure.messageKey,
+					})
+					deferredCount += 1
+				else
+					local stored = self:_quarantineOperation(operationId, attemptCount, failure, lease.acquiredAt)
+					if not stored.ok then return stored end
+					table.insert(entries, {
+						operationId = operationId,
+						status = statuses.Quarantined,
+						attempted = true,
+						attemptCount = attemptCount,
+						code = failure.code,
+						messageKey = failure.messageKey,
+					})
+					quarantinedCount += 1
+				end
+			end
+		end
+
+		lastCompletedOperationId = operationId
+		local nextOperationId = selectedOperationIds[index + 1] or nextWindowOperationId
+		local checkpoint = self:_checkpoint(lease, nextOperationId, lastCompletedOperationId)
+		if not checkpoint.ok then return checkpoint end
+	end
+
+	table.sort(entries, function(first, second) return first.operationId < second.operationId end)
+	local cursorAfter = self:_storeCall("getCursor", {})
+	if not cursorAfter.ok then return cursorAfter end
+	local cursorAfterValidation = CustodyRecoveryLeaseValidator.validateCursor(cursorAfter.value)
+	if not cursorAfterValidation.ok then return cursorAfterValidation end
+	if cursorAfter.value.epoch ~= lease.epoch then
+		return Result.err(ErrorCodes.CONFLICT, "error.custody_recovery_lease.cursor_epoch")
+	end
+
+	local completedClockOk, completedAt = pcall(self._clock)
+	local clockDegraded = not completedClockOk or not ValueValidator.isNonNegativeInteger(completedAt)
+	if clockDegraded then completedAt = lease.acquiredAt else completedAt = math.max(lease.acquiredAt, completedAt) end
+	local report = {
+		schemaVersion = CustodyRecoveryPlannerTypes.CURRENT_SCHEMA_VERSION,
+		runId = lease.runId,
+		leaseEpoch = lease.epoch,
+		startedAt = lease.acquiredAt,
+		completedAt = completedAt,
+		clockDegraded = clockDegraded,
+		cancelled = cancelled,
+		operationBudget = operationBudget,
+		cursorBeforeOperationId = cursorBeforeOperationId,
+		cursorAfterOperationId = cursorAfter.value.nextOperationId,
+		listedCount = #listed.value,
+		consideredCount = #entries,
+		attemptedCount = attemptedCount,
+		recoveredCount = recoveredCount,
+		replayedCount = replayedCount,
+		deferredCount = deferredCount,
+		quarantinedCount = quarantinedCount,
+		skippedQuarantinedCount = skippedQuarantinedCount,
+		remainingCount = #listed.value - #entries,
+		entries = entries,
+	}
+	local validation = CustodyRecoveryPlannerValidator.validateReport(report)
+	if not validation.ok then return validation end
+	return Result.ok(report)
 end
 
 function CustodyStartupRecoveryPlanner:run()
@@ -127,118 +335,74 @@ function CustodyStartupRecoveryPlanner:run()
 	if not clockOk or not ValueValidator.isNonNegativeInteger(startedAt) then
 		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.custody_recovery_planner.clock")
 	end
-	local listed = self:_operationIds()
-	if not listed.ok then return listed end
-
-	local statuses = CustodyRecoveryPlannerTypes.Statuses
-	local consideredCount = math.min(#listed.value, self._maxOperationsPerRun)
-	local selectedOperationIds = {}
-	if consideredCount > 0 then
-		local startIndex = ((self._nextOperationIndex - 1) % #listed.value) + 1
-		for offset = 0, consideredCount - 1 do
-			local index = ((startIndex - 1 + offset) % #listed.value) + 1
-			table.insert(selectedOperationIds, listed.value[index])
+	local acquired = self:_storeCall("acquire", { runId, startedAt })
+	if not acquired.ok then return acquired end
+	local leaseValidation = CustodyRecoveryLeaseValidator.validateLease(acquired.value)
+	if not leaseValidation.ok then
+		if type(acquired.value) == "table"
+			and Id.isOperationId(acquired.value.runId)
+			and ValueValidator.isNonNegativeInteger(acquired.value.epoch)
+			and acquired.value.epoch >= 1 then
+			local released = self:_storeCall("release", { acquired.value.runId, acquired.value.epoch })
+			if not released.ok then return released end
 		end
-		self._nextOperationIndex = ((startIndex - 1 + consideredCount) % #listed.value) + 1
-		table.sort(selectedOperationIds)
-	else
-		self._nextOperationIndex = 1
+		return leaseValidation
 	end
-	local entries = {}
-	local attemptedCount = 0
-	local recoveredCount = 0
-	local replayedCount = 0
-	local deferredCount = 0
-	local quarantinedCount = 0
-	local skippedQuarantinedCount = 0
-	for _, operationId in selectedOperationIds do
-		local quarantined = self._quarantine[operationId]
-		if quarantined ~= nil then
-			table.insert(entries, {
-				operationId = operationId,
-				status = statuses.Quarantined,
-				attempted = false,
-				attemptCount = quarantined.attemptCount,
-				code = quarantined.code,
-				messageKey = quarantined.messageKey,
-			})
-			quarantinedCount += 1
-			skippedQuarantinedCount += 1
-			continue
-		end
-
-		local attemptCount = (self._attempts[operationId] or 0) + 1
-		self._attempts[operationId] = attemptCount
-		attemptedCount += 1
-		local executionOk, outcome = pcall(function()
-			return self._hydrationService:hydrateAndReconcile(operationId)
-		end)
-		if executionOk and type(outcome) == "table" and outcome.ok == true then
-			local status = if outcome.replayed then statuses.Replayed else statuses.Recovered
-			table.insert(entries, {
-				operationId = operationId,
-				status = status,
-				attempted = true,
-				attemptCount = attemptCount,
-				code = nil,
-				messageKey = nil,
-			})
-			if status == statuses.Replayed then replayedCount += 1 else recoveredCount += 1 end
-			self._attempts[operationId] = nil
-		else
-			local failure = normalizedFailure(if executionOk then outcome else nil)
-			local retryable = CustodyRecoveryPlannerConfig.RetryableCodes[failure.code] == true
-			if retryable and attemptCount < self._maxAttemptsPerOperation then
-				table.insert(entries, {
-					operationId = operationId,
-					status = statuses.Deferred,
-					attempted = true,
-					attemptCount = attemptCount,
-					code = failure.code,
-					messageKey = failure.messageKey,
-				})
-				deferredCount += 1
-			else
-				local stored = self:_quarantineOperation(operationId, attemptCount, failure, startedAt)
-				if not stored.ok then return stored end
-				table.insert(entries, {
-					operationId = operationId,
-					status = statuses.Quarantined,
-					attempted = true,
-					attemptCount = attemptCount,
-					code = failure.code,
-					messageKey = failure.messageKey,
-				})
-				quarantinedCount += 1
-			end
-		end
+	if acquired.value.runId ~= runId then
+		local released = self:_storeCall("release", { acquired.value.runId, acquired.value.epoch })
+		if not released.ok then return released end
+		return Result.err(ErrorCodes.CONFLICT, "error.custody_recovery_lease.run_link")
 	end
 
-	local completedClockOk, completedAt = pcall(self._clock)
-	local clockDegraded = not completedClockOk or not ValueValidator.isNonNegativeInteger(completedAt)
-	if clockDegraded then completedAt = startedAt else completedAt = math.max(startedAt, completedAt) end
-	local report = {
-		schemaVersion = CustodyRecoveryPlannerTypes.CURRENT_SCHEMA_VERSION,
-		runId = runId,
-		startedAt = startedAt,
-		completedAt = completedAt,
-		clockDegraded = clockDegraded,
-		listedCount = #listed.value,
-		consideredCount = consideredCount,
-		attemptedCount = attemptedCount,
-		recoveredCount = recoveredCount,
-		replayedCount = replayedCount,
-		deferredCount = deferredCount,
-		quarantinedCount = quarantinedCount,
-		skippedQuarantinedCount = skippedQuarantinedCount,
-		remainingCount = #listed.value - consideredCount,
-		entries = entries,
-	}
+	local executionOk, executionOutcome = pcall(function()
+		return self:_runWithLease(acquired.value)
+	end)
+	local released = self:_storeCall("release", { acquired.value.runId, acquired.value.epoch })
+	if not released.ok then return released end
+	if not executionOk or type(executionOutcome) ~= "table" or type(executionOutcome.ok) ~= "boolean" then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.custody_recovery_planner.execution")
+	end
+	if not executionOutcome.ok then return normalizedFailure(executionOutcome) end
+
+	local report = executionOutcome.value
 	local validation = CustodyRecoveryPlannerValidator.validateReport(report)
 	if not validation.ok then return validation end
 	self._reports[runId] = copy(report)
 	self._reportCount += 1
 	return protected(report)
+end
+
+function CustodyStartupRecoveryPlanner:getActiveLease()
+	local outcome = self:_storeCall("getActiveLease", {})
+	if not outcome.ok then return outcome end
+	local validation = CustodyRecoveryLeaseValidator.validateLease(outcome.value)
+	if not validation.ok then return validation end
+	return outcome
+end
+
+function CustodyStartupRecoveryPlanner:requestCancellation(runId: string, epoch: number)
+	if not Id.isOperationId(runId)
+		or not ValueValidator.isNonNegativeInteger(epoch)
+		or epoch < 1 then
+		return Result.err(ErrorCodes.VALIDATION_FAILED, "error.custody_recovery_lease.token")
+	end
+	local clockOk, timestamp = pcall(self._clock)
+	if not clockOk or not ValueValidator.isNonNegativeInteger(timestamp) then
+		return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.custody_recovery_lease.clock")
+	end
+	local outcome = self:_storeCall("requestCancellation", { runId, epoch, timestamp })
+	if not outcome.ok then return outcome end
+	local validation = CustodyRecoveryLeaseValidator.validateLease(outcome.value)
+	if not validation.ok then return validation end
+	return outcome
+end
+
+function CustodyStartupRecoveryPlanner:getCursor()
+	local outcome = self:_storeCall("getCursor", {})
+	if not outcome.ok then return outcome end
+	local validation = CustodyRecoveryLeaseValidator.validateCursor(outcome.value)
+	if not validation.ok then return validation end
+	return outcome
 end
 
 function CustodyStartupRecoveryPlanner:getReport(runId: string)

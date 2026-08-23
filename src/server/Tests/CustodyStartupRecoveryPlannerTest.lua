@@ -130,11 +130,13 @@ function CustodyStartupRecoveryPlannerTest.run(): number
 		checks += 1
 	end
 
-	check(BuildConfig.BuildVersion == "0.4.7-custody-startup-recovery", "startup recovery build version must be explicit")
-	check(BuildConfig.FeatureFlagVersion == 11 and FeatureFlags.CustodyStartupRecoveryInfrastructure, "startup recovery infrastructure must be versioned and enabled")
+	check(BuildConfig.BuildVersion == "0.4.7-custody-startup-recovery"
+		or BuildConfig.BuildVersion == "0.4.8-custody-recovery-lease", "startup recovery build version must remain on an approved descendant")
+	check(BuildConfig.FeatureFlagVersion >= 11 and FeatureFlags.CustodyStartupRecoveryInfrastructure, "startup recovery infrastructure must remain versioned and enabled")
 	check(FeatureFlags.CustodySnapshotInfrastructure and not FeatureFlags.Persistence
 		and not FeatureFlags.RemoteEndpoints and not FeatureFlags.AnalyticsDispatch, "startup recovery must preserve scope locks")
-	check(CustodyRecoveryPlannerTypes.CURRENT_SCHEMA_VERSION == 1, "startup recovery report must be schema-versioned")
+	check(CustodyRecoveryPlannerTypes.CURRENT_SCHEMA_VERSION == 2
+		and CustodyRecoveryPlannerTypes.QUARANTINE_SCHEMA_VERSION == 1, "startup recovery report evolution and quarantine schema must be explicit")
 	check(CustodyRecoveryPlannerConfig.Version == 1
 		and CustodyRecoveryPlannerConfig.MaxOperationsPerRun == 64
 		and CustodyRecoveryPlannerConfig.MaxAttemptsPerOperation == 3
@@ -296,7 +298,7 @@ function CustodyStartupRecoveryPlannerTest.run(): number
 	check(budgetCalls[1] == OP_A and budgetCalls[2] == OP_B and #budgetCalls == 2, "per-run budget must apply after deterministic sorting")
 	local secondBudgetReport = budgetPlanner:run()
 	check(secondBudgetReport.ok and entryByOperation(secondBudgetReport.value, OP_C) ~= nil, "round-robin budget must reach a later operation on the next run")
-	check(budgetCalls[4] == OP_C and #budgetCalls == 4, "bounded recovery must not starve a later snapshot")
+	check(budgetCalls[3] == OP_C and #budgetCalls == 4, "resumable cursor order must not starve a later snapshot")
 
 	local collisionCalls = 0
 	local collisionHydration = { hydrateAndReconcile = function()
