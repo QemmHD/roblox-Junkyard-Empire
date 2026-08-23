@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an atomic server-only part-removal transaction that moves one exact discovered part from an owned vehicle slot into abstract player part storage without cloning it or changing custody.
+- Added schema-v1 closed removal write sets and client-safe receipts, paired vehicle/part provenance events, operation locks, exact replay, and 149 adversarial checks covering float/matching/wear immutability, ownership, discovery, links, malformed input, duplicate identity, capacity, sink failure, event collision, reentrancy, and atomic history updates; the complete Studio gate passes 1,091/1,091.
 - Added atomic server custody transfer for a vehicle and its exact installed-part bundle through the existing transaction boundary, with exact replay, owner authorization, configured vehicle states, operation locks, and frozen batch settlement outputs.
 - Added schema-v1 validated custody write sets, registered immutable-identity fingerprints, and 154 custody checks covering incomplete/duplicate/unrelated bundles, float substitution, stale ownership, lock/state conflicts, sink/capacity/ID failures, and all-or-nothing lineage updates; the complete Studio gate now passes 942/942.
 - Added schema-v1 append-only provenance events and a server-only memory ledger with bounded chains, owner continuity, server-owned event identity/timestamps, exact replay protection, immutable history views, and fail-before-commit sink behavior.

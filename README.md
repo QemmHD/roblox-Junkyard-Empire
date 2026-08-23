@@ -4,11 +4,11 @@ AI-assisted, owner-directed Roblox production for a solo-first vehicle discovery
 
 ## Current phase
 
-Independent Atomic Custody Foundation (draft, stacked on the validated provenance-ledger branch).
+Independent Part Removal Foundation (draft, stacked on the validated atomic-custody branch).
 
-All 787 checks from the provenance-ledger branch remain preserved. This isolated branch adds an atomic server transaction that moves a vehicle and its exact installed-part set together, with immutable identity fingerprints, operation locks, batch event staging, exact replay, and all-or-nothing sink behavior. `AtomicCustodyInfrastructure` is enabled for domain validation while active gameplay, `RemoteEndpoints`, and `Persistence` remain false. There is no new player-facing UI, remote, map, real persistence, live economy, commerce, or production publish.
+All 942 checks from the atomic-custody branch remain preserved. This isolated branch moves one exact discovered `ItemInstance` from an owned vehicle slot into abstract player part storage through a two-record atomic write set. It clears the vehicle installation link, changes the same part's location, appends paired provenance evidence, preserves permanent collector identity, and returns a closed client-safe receipt. `PartRemovalInfrastructure` is enabled for domain validation while active gameplay, `RemoteEndpoints`, and `Persistence` remain false. There is no new player-facing UI, remote, map, real persistence, live economy, commerce, or production publish.
 
-The separate player-facing crane recovery work in draft PR #5 and interface/model polish in draft PR #7 remain safely isolated from this branch. They still require the owner's personal Studio playtest before merge.
+The separate player-facing crane/interface work remains safely isolated and still requires the owner's personal Studio playtest before merge. Recovery-to-discovery integration also remains a separate reviewable dependency rather than being merged into this branch blindly.
 
 ## Source of truth
 

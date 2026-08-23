@@ -111,6 +111,17 @@ See `docs/technical/PROVENANCE_LEDGER_FOUNDATION.md` for the exact event and cus
 
 See `docs/technical/ATOMIC_CUSTODY_FOUNDATION.md` for the exact transaction and bundle invariants.
 
+## Part removal foundation
+
+- `PartRemovalConfig` owns the bounded vehicle-state allowlist, abstract player-storage destination, and vehicle removal-history capacity.
+- `PartRemovalService` accepts a closed server-resolved intent, authorizes the current owner, locks the vehicle and exact part in process, and routes settlement through `TransactionBoundary`.
+- `ProvenanceLedgerService` stages one `PartRemoved` event and record projection for the vehicle plus one for the part. The vehicle slot is cleared while the same part UUID moves from `Installed` to `Inventory` with unchanged owner and collector identity.
+- `PartRemovalWriteSetValidator` proves the two records, paired events, slot/destination context, history heads, owner continuity, and released locks agree before a batch sink or in-memory commit.
+- `PartRemovalReceiptValidator` permits only the identifiers and status needed by future presentation. Float, matching numbers, wear, ownership internals, provenance, value, and market data remain absent.
+- No remote, physical tool interaction, storage profile, real persistence, economy action, analytics dispatch, repair, restoration, sale, scrap, or runtime UI is enabled.
+
+See `docs/technical/PART_REMOVAL_FOUNDATION.md` for the exact movement and security invariants.
+
 ## Vehicle states
 
 Candidate -> Reserved -> Acquired -> InTransit -> Stored
@@ -137,6 +148,7 @@ The client may request an action and render responsive effects. The server valid
 - `VehicleRecordTypes` and `VehicleRecordValidator`
 - `PartRecordTypes` and `PartRecordValidator`
 - `ProvenanceTypes`, `ProvenanceEventValidator`, and `ProvenanceLedgerService`
+- `PartRemovalTypes`, `PartRemovalWriteSetValidator`, `PartRemovalReceiptValidator`, and `PartRemovalService`
 - `TransactionBoundary` and `TransactionValidator`
 - `RemoteSecurityService`, `IntentSchemas`, and `RateLimits`
 - `AnalyticsDispatcher`, `AnalyticsConfig`, and `AnalyticsEventValidator`
