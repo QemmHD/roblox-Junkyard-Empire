@@ -66,8 +66,10 @@ function ProvenanceLedgerFoundationTest.run(): number
 		checks += 1
 	end
 
-	check(BuildConfig.BuildVersion == "0.4.2-provenance-ledger-foundation", "provenance build version must be explicit")
-	check(BuildConfig.FeatureFlagVersion == 6 and FeatureFlags.ProvenanceInfrastructure, "provenance infrastructure must be versioned and enabled")
+	check(BuildConfig.BuildVersion == "0.4.2-provenance-ledger-foundation"
+		or BuildConfig.BuildVersion == "0.5.1-recovery-discovery-integration", "provenance build version must remain on an approved descendant")
+	check((BuildConfig.FeatureFlagVersion == 6 or BuildConfig.FeatureFlagVersion == 7)
+		and FeatureFlags.ProvenanceInfrastructure, "provenance infrastructure must be versioned and enabled")
 	check(not FeatureFlags.RemoteEndpoints and not FeatureFlags.Persistence and not FeatureFlags.EconomyMutations, "remotes, persistence, and economy mutations must remain disabled")
 	check(ProvenanceConfig.Version == 1 and ProvenanceConfig.MaxEventsPerEntity == 64, "provenance bounds must be configured")
 	check(ProvenanceTypes.entityTypeForId("veh_10000000-0000-4000-8000-000000000001") == "Vehicle", "vehicle identity must classify")

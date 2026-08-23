@@ -163,7 +163,8 @@ function MasterFoundationTest.run(): number
 		BuildConfig.BuildVersion == "0.3.0-master-foundation"
 			or BuildConfig.BuildVersion == "0.4.0-phase-2-wreck-pools"
 			or BuildConfig.BuildVersion == "0.4.1-collector-discovery-foundation"
-			or BuildConfig.BuildVersion == "0.4.2-provenance-ledger-foundation",
+			or BuildConfig.BuildVersion == "0.4.2-provenance-ledger-foundation"
+			or BuildConfig.BuildVersion == "0.5.1-recovery-discovery-integration",
 		"master foundation must remain on an approved descendant build"
 	)
 	check(BuildConfig.SchemaVersion == 2 and BuildConfig.ContentVersion >= 3, "schema and content versions must be independent")

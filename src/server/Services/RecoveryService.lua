@@ -21,6 +21,7 @@ function RecoveryService.new(options: any)
 	assert(type(options.seedSource) == "function", "server seed source required")
 	assert(type(options.getBalance) == "function" and type(options.setBalance) == "function", "memory balance adapter required")
 	assert(type(options.getAccessTier) == "function", "access resolver required")
+	assert(options.onRecoveryPrepared == nil or type(options.onRecoveryPrepared) == "function", "onRecoveryPrepared must be a function")
 	local self = setmetatable({}, RecoveryService)
 	self._poolRegistry = options.poolRegistry
 	self._contentRegistry = options.contentRegistry
@@ -29,6 +30,7 @@ function RecoveryService.new(options: any)
 	self._setBalance = options.setBalance
 	self._getAccessTier = options.getAccessTier
 	self._clock = options.clock or os.time
+	self._onRecoveryPrepared = options.onRecoveryPrepared
 	self._guaranteeStates = {}
 	self._vehicleIds = {}
 	self._results = {}
@@ -86,6 +88,13 @@ function RecoveryService:recover(request: any)
 		local balanceBefore = self._getBalance(request.playerUserId, pool.currencyDefinitionId)
 		if balanceBefore < pool.baseCost then
 			return Result.err(ErrorCodes.INVALID_STATE, "error.recovery_service.balance_changed")
+		end
+		if self._onRecoveryPrepared ~= nil then
+			local hookOk, prepared = pcall(self._onRecoveryPrepared, generated.value)
+			if not hookOk or type(prepared) ~= "table" or type(prepared.ok) ~= "boolean" then
+				return Result.err(ErrorCodes.INTERNAL_FAILURE, "error.recovery_service.prepared_hook")
+			end
+			if not prepared.ok then return prepared end
 		end
 		self._setBalance(request.playerUserId, pool.currencyDefinitionId, balanceBefore - pool.baseCost)
 		self._guaranteeStates[request.playerUserId] = generated.value.guarantee.stateAfter
