@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Connected authoritative RecoveryResult generation to the existing unique collectible, progressive inspection, and provenance domains through a fail-closed server-only integration gate.
+- Added recovery/vehicle/part operation locks, immutable registration receipts, exact integration replay, changed-fact and duplicate-identity rejection, and inspection rollback on provenance failure.
+- Added 129 integration checks covering client fact injection, identity/ownership/lineage, progressive redaction, float and matching-number immutability, malformed/non-finite input, replay, rollback, and re-entrant lock conflicts; the full local Studio gate now passes 916/916.
 - Added schema-v1 append-only provenance events and a server-only memory ledger with bounded chains, owner continuity, server-owned event identity/timestamps, exact replay protection, immutable history views, and fail-before-commit sink behavior.
 - Upgraded generated RecoveryResult snapshots to schema v2 so every vehicle and part history reference resolves to a deterministic validated genesis event; added 85 provenance checks while preserving all 702 prior checks (787/787 in real local-file Studio).
 - Added custody guardrails that reject partial transfer of installed parts or vehicles still carrying installed-part references; whole-vehicle bundle settlement remains deliberately deferred.
