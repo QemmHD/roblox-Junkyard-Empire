@@ -12,6 +12,8 @@ The existing runtime-only yard, crane, temporary fictional proxies, interface, a
 
 This remains a development-memory prototype: no production persistence, commerce, paid randomness, restoration, trading, auctions, final vehicle catalog, live analytics dispatch, or production publish is authorized. Client presentation cannot choose a wreck, part, float, matching status, owner, value, or delivery result.
 
+Current checkpoint: the connected disposable Studio build passes 1,640/1,640 server checks with zero unexpected warnings/errors. See `docs/technical/CRANE_RECOVERY_LOOP_ADAPTER.md` and `docs/production/CRANE_RECOVERY_LOOP_ADAPTER_REPORT.md` for the exact boundary, evidence, and remaining owner gates.
+
 ## Source of truth
 
 The baseline product and production specification is *Junkyard Empire - Complete AI Production Blueprint*, version 1.0, dated August 22, 2026. The owner-issued `Junkyard Empire - Master Implementation Prompt` of August 22, 2026 supersedes its phase numbering and acquisition direction where the two conflict; the versioned decision is recorded in `docs/product/MASTER_IMPLEMENTATION_ORDER.md`.

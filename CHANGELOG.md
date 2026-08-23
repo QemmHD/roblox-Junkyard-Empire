@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Bound the reviewed crane recovery presentation to the existing authoritative active-wreck loop so one committed recovery carries the exact unique vehicle, parts, permanent floats, matching identity, and provenance through delivery, progressive discovery, and exact-part movement.
+- Required server-owned collectible registration before charge, authoritative `InTransit` to `Stored` delivery before presentation advancement, one replay-safe server delivery operation, and post-disposition recovery-operation closure.
+- Redacted undiscovered condition, mileage, history, appraisal, and quick-sell authority from the client presentation; added explicit inspection-required states and locked the legacy uninspected Quick Sell path.
+- Added 109 adapter checks and expanded connected replay coverage; the complete disposable Studio gate passes 1,640/1,640 with zero unexpected warnings/errors, 140/140 source mappings, deterministic place hashes, and no saved Workspace/remotes pollution.
 - Connected committed recovery, active delivery state, progressive inspection/discovery, provenance, and exact part removal through one server-authoritative memory loop without adding remotes, persistence, commerce, or final UI.
 - Added schema-v1 delivery receipts and atomic discovery write sets, current post-removal inspection projections, aggregate operation/vehicle/part locks, strict ownership and relationship validation, and fail-before-commit discovery batching.
 - Added 172 adversarial connected-loop checks while preserving all 1,220 parent checks; the complete local-file Studio gate passes 1,392/1,392 with zero project warnings/errors, 123/123 source mappings, zero project remotes, and zero mapped Workspace pollution.
